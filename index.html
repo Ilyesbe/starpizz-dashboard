@@ -182,12 +182,12 @@ tr.cut td{border-bottom:2px solid var(--c1)}
       <ol class="muted" style="padding-left:1.2em;line-height:1.6">
         <li>Tap the button below (log in to GitHub if asked).</li>
         <li>Token name: starpizz-expenses. Expiration: 1 year.</li>
-        <li>Repository access: Only select repositories → starpizz-sales-data.</li>
+        <li>Repository access: Only select repositories → starpizz-expenses.</li>
         <li>Repository permissions → Contents → Read and write.</li>
         <li>Generate token, copy the code (github_pat_…), paste it here, tap Connect.</li>
       </ol>
       <p><a id="ex-ghlink" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="display:inline-block;padding:10px 14px;border-radius:8px;background:var(--c1);color:#fff;text-decoration:none">Create the key on GitHub</a></p>
-      <div class="bar"><input id="ex-repo" value="Ilyesbe/starpizz-sales-data" aria-label="Repository" style="flex:1 1 220px"><input id="ex-token" type="password" placeholder="Paste the token (github_pat_…)" autocomplete="off" style="flex:2 1 260px"><button id="ex-connect">Connect</button></div>
+      <div class="bar"><input id="ex-repo" value="Ilyesbe/starpizz-expenses" aria-label="Repository" style="flex:1 1 220px"><input id="ex-token" type="password" placeholder="Paste the token (github_pat_…)" autocomplete="off" style="flex:2 1 260px"><button id="ex-connect">Connect</button></div>
       <p class="muted" id="ex-setup-msg"></p>
     </div>
     <div id="exp-main" class="hidden">
@@ -285,7 +285,7 @@ const FR={
 'Needed only once on this phone / PC, so expenses can be saved in your private repo.':'À faire une seule fois sur ce téléphone / PC, pour enregistrer les dépenses dans votre dépôt privé.',
 'Tap the button below (log in to GitHub if asked).':'Touchez le bouton ci-dessous (connectez-vous à GitHub si demandé).',
 'Token name: starpizz-expenses. Expiration: 1 year.':'Token name : starpizz-expenses. Expiration : 1 year.',
-'Repository access: Only select repositories → starpizz-sales-data.':'Repository access : Only select repositories → starpizz-sales-data.',
+'Repository access: Only select repositories → starpizz-expenses.':'Repository access : Only select repositories → starpizz-expenses.',
 'Repository permissions → Contents → Read and write.':'Repository permissions → Contents → Read and write.',
 'Generate token, copy the code (github_pat_…), paste it here, tap Connect.':'Generate token, copiez le code (github_pat_…), collez-le ici, touchez Connecter.',
 'Create the key on GitHub':'Créer la clé sur GitHub',
@@ -605,10 +605,10 @@ function rush(f,t){
 
 // ---------- expenses (saved in the private GitHub repo) ----------
 const EXCATS=['Chicken','Meat','Cheese & dairy','Vegetables','Bread & dough','Drinks','Oil, spices & sauces','Packaging','Gas & electricity','Water','Wages','Rent','Repairs & equipment','Transport','Other'];
-const EXPATH='expenses/expenses.json',EXTOK='sp_gh_token',EXREPO='sp_gh_repo';
-let EX={list:[],sha:null,loaded:false,busy:false};
-const ghRepo=()=>{try{return localStorage.getItem(EXREPO)||'Ilyesbe/starpizz-sales-data';}catch(e){return 'Ilyesbe/starpizz-sales-data';}};
-const ghTok=()=>{try{return localStorage.getItem(EXTOK)||'';}catch(e){return '';}};
+const EXPATH='expenses.json',EXTOK='sp_gh_token',EXREPO='sp_gh_repo';
+let EX={list:[],sha:null,loaded:false,busy:false,embeddedBad:false};
+const ghRepo=()=>{if(D&&D.gh&&D.gh.repo)return D.gh.repo;try{return localStorage.getItem(EXREPO)||'Ilyesbe/starpizz-expenses';}catch(e){return 'Ilyesbe/starpizz-expenses';}};
+const ghTok=()=>{if(D&&D.gh&&D.gh.token&&!EX.embeddedBad)return D.gh.token;try{return localStorage.getItem(EXTOK)||'';}catch(e){return '';}};
 const u8b64=str=>{const b=new TextEncoder().encode(str);let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode(...b.subarray(i,i+0x8000));return btoa(s);};
 const b64u8=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g,'')),c=>c.charCodeAt(0)));
 async function ghGet(tok,repo){
@@ -637,7 +637,7 @@ async function exSave(op,msg){
 async function exLoad(){
   const tok=ghTok();if(!tok)return;
   try{const g=await ghGet(tok,ghRepo());EX.list=g.list;EX.sha=g.sha;EX.loaded=true;$('#ex-msg').textContent='';}
-  catch(e){EX.loaded=false;$('#ex-setup-msg').textContent=tr('Could not read the repo. Check the token and repo name.')+' ('+e.message+')';}
+  catch(e){EX.loaded=false;if(D.gh&&D.gh.token&&!EX.embeddedBad&&/40[13]/.test(e.message)){EX.embeddedBad=true;return exLoad();}$('#ex-setup-msg').textContent=tr('Could not read the repo. Check the token and repo name.')+' ('+e.message+')';}
 }
 function exSetupUI(){
   const has=!!ghTok()&&EX.loaded;
