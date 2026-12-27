@@ -52,6 +52,13 @@ tr.cut td{border-bottom:2px solid var(--c1)}
 button.chip[aria-pressed=true]{border-color:var(--c1);color:var(--c1);font-weight:600}
 button.primary{background:var(--c1);color:#fff;border-color:var(--c1);padding:8px 18px}
 .ex-pay .ex-buy{display:none!important}
+#exp-main:has(.ex-pay) #scan-row{display:none}
+.scanbtn{display:inline-flex;align-items:center;gap:8px;background:var(--c1);color:#fff;border-radius:10px;padding:12px 18px;font-size:16px;font-weight:600;cursor:pointer}
+.scanbox{display:flex;gap:10px;align-items:flex-start;border:1px dashed var(--line);border-radius:10px;padding:8px;margin-bottom:8px}
+.scanbox img{width:72px;height:96px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+.exl.l-ok{border-left:4px solid var(--ok);padding-left:6px}.exl.l-warn{border-left:4px solid var(--c3);padding-left:6px}
+.exl .lnote{flex-basis:100%;color:var(--c3)}
+@media (max-width:640px){.exl{display:grid!important;grid-template-columns:1fr 1fr 1.3fr 1fr 40px;gap:6px!important;align-items:center}.exl>input:first-child,.exl .lnote{grid-column:1/-1}.exl>*{width:auto!important;min-width:0!important}.exl>span.muted{font-size:11px}.scanbtn{width:100%;justify-content:center}}
 .hdr{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #lock{font-size:12px;padding:4px 10px}
 .remember{display:flex;gap:6px;align-items:center;justify-content:center;font-size:13px;margin:0 0 12px}
@@ -199,6 +206,13 @@ button.primary{background:var(--c1);color:#fff;border-color:var(--c1);padding:8p
         <div class="bar" style="margin-top:0"><h3 style="margin:0">Add</h3>
           <label class="chip"><input type="radio" name="exk" value="buy" checked> Invoice / expense</label>
           <label class="chip"><input type="radio" name="exk" value="pay"> Payment to a supplier (versement)</label></div>
+        <div class="ex-buy-only" id="scan-row" style="margin:6px 0 10px">
+          <label class="scanbtn">📷 <span>Scan an invoice</span><input type="file" id="scan-file" accept="image/*" style="display:none"></label>
+          <span class="muted" style="margin-left:8px">Photo flat, close, good light. The phone reads it: you only check and save.</span>
+        </div>
+        <div id="scan-box" class="hidden scanbox"><img id="scan-thumb" alt=""><div style="flex:1;min-width:0"><div id="scan-msg" class="muted"></div>
+          <div class="bar" style="margin:6px 0 0"><button type="button" id="scan-rot">↻ Turn and read again</button><button type="button" id="scan-clear">✕ Clear</button></div></div></div>
+        <div id="ex-queue" class="hidden muted" style="margin:6px 0;color:var(--c3)"></div>
         <form id="ex-form" autocomplete="off">
           <div class="bar" id="ex-supchips"></div>
           <div class="bar">
@@ -215,6 +229,7 @@ button.primary{background:var(--c1);color:#fff;border-color:var(--c1);padding:8p
             <input type="number" id="ex-amt" placeholder="Total to pay (DA)" min="0" step="any" inputmode="decimal" required style="width:170px;font-weight:600">
             <span class="muted" id="ex-sum"></span>
           </div>
+          <label id="ex-vers" class="hidden chip" style="margin:0 0 6px"><input type="checkbox" id="ex-vers-cb"> <span>Also record the versement printed on the invoice:</span> <b id="ex-vers-amt"></b> DA</label>
           <div class="bar">
             <span class="muted">Paid with:</span>
             <label class="chip"><input type="radio" name="expay" value="till" checked> Cash from the till</label>
@@ -331,7 +346,16 @@ const FR={
 'Not saved: check your internet connection and try again.':'Non enregistré : vérifiez la connexion internet et réessayez.',
 'Could not read the repo. Check the token and repo name.':'Impossible de lire le dépôt. Vérifiez la clé et le nom du dépôt.',
 'Chicken':'Poulet','Meat':'Viande','Cheese & dairy':'Fromage & laitiers','Vegetables':'Légumes','Bread & dough':'Pain & pâte','Drinks':'Boissons','Oil, spices & sauces':'Huile, épices & sauces',
-'Packaging':'Emballage','Gas & electricity':'Gaz & électricité','Water':'Eau','Wages':'Salaires','Rent':'Loyer','Repairs & equipment':'Réparations & matériel','Transport':'Transport','Other':'Autre','Groceries':'Épicerie','Cleaning & hygiene':'Nettoyage & hygiène','Show every item from the menu (also those not bought yet)':'Afficher tous les articles du menu (aussi ceux pas encore achetés)','Frying oil':'Huile de friture','Sauces & spices':'Sauces & épices','Payment':'Versement',
+'Packaging':'Emballage','Gas & electricity':'Gaz & électricité','Water':'Eau','Wages':'Salaires','Rent':'Loyer','Repairs & equipment':'Réparations & matériel','Transport':'Transport','Other':'Autre','Groceries':'Épicerie','Scan an invoice':'Scanner une facture','Photo flat, close, good light. The phone reads it: you only check and save.':'Photo à plat, de près, bonne lumière. Le téléphone la lit : vous vérifiez et enregistrez.',
+'↻ Turn and read again':'↻ Tourner et relire','✕ Clear':'✕ Effacer','Also record the versement printed on the invoice:':'Enregistrer aussi le versement écrit sur la facture :',
+'Preparing the reader… (first time: about 5 MB, then it is saved on the phone)':'Préparation du lecteur… (la 1re fois : environ 5 Mo, ensuite il reste sur le téléphone)','Loading the reader':'Chargement du lecteur',
+'Finding which way the photo is turned…':'Détection du sens de la photo…','Reading the invoice…':'Lecture de la facture…','Could not read this photo. Fill it by hand or take a new photo.':'Impossible de lire cette photo. Remplissez à la main ou reprenez la photo.',
+'usual price':'prix habituel','read':'lu','usual':'habituel','unknown item: choose it once, it will be learned':'article inconnu : choisissez-le une fois, il sera appris',
+'lines read':'lignes lues','checked':'vérifiées','to check (orange)':'à vérifier (orange)','supplier balance adds up':'le solde du fournisseur est cohérent',
+'No lines found: enter the total, the photo is kept.':'Aucune ligne trouvée : entrez le total, la photo est gardée.','blurry photo: take it flat, close and in good light':'photo floue : à plat, de près, bonne lumière',
+'waiting to be sent (no internet). They will be sent automatically.':'en attente d’envoi (pas d’internet). Envoi automatique dès que possible.','versement on the invoice':'versement sur la facture','Preparing the photo…':'Préparation de la photo…',
+'versement':'versement','old balance printed on the invoice':'ancien solde imprimé sur la facture','not counted twice':'non compté deux fois','your balance matches the supplier':'votre solde correspond au fournisseur','supplier says you owe':'le fournisseur dit','the dashboard says':'le tableau dit',
+'No internet: kept on this phone, it will be sent automatically.':'Pas d’internet : gardé sur ce téléphone, envoi automatique dès que possible.','Cleaning & hygiene':'Nettoyage & hygiène','Show every item from the menu (also those not bought yet)':'Afficher tous les articles du menu (aussi ceux pas encore achetés)','Frying oil':'Huile de friture','Sauces & spices':'Sauces & épices','Payment':'Versement',
 'Invoice / expense':'Facture / dépense','Payment to a supplier (versement)':'Versement à un fournisseur','Supplier (e.g. butcher)':'Fournisseur (ex. boucher)','Total to pay (DA)':'Net à payer (DA)',
 'Invoice lines (optional, to follow prices): item, quantity, price per unit.':'Lignes de la facture (facultatif, pour suivre les prix) : article, quantité, prix unitaire.','+ Add a line':'+ Ajouter une ligne',
 'Item':'Article','Qty':'Qté','Unit':'Unité','Price / unit':'Prix unitaire','Remove':'Retirer','piece':'pièce','pack':'paquet','box':'carton','Lines total':'Total des lignes','difference':'écart',
@@ -686,6 +710,185 @@ async function exLoad(){
   try{const g=await ghGet(tok,ghRepo());EX.list=g.list;EX.sha=g.sha;EX.loaded=true;$('#ex-msg').textContent='';}
   catch(e){EX.loaded=false;if(D.gh&&D.gh.token&&!EX.embeddedBad&&/40[13]/.test(e.message)){EX.embeddedBad=true;return exLoad();}$('#ex-setup-msg').textContent=tr('Could not read the repo. Check the token and repo name.')+' ('+e.message+')';}
 }
+// ---------- invoice reader: turns OCR text into lines, totals, date, payment ----------
+const OCRP=(()=>{
+const deacc=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'');
+const norm=s=>deacc(String(s||'')).toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
+// numbers like 1 300.00 · 1.000,00 · 18,00 · 2 310.00 · 0.97 · 33.13
+function nums(line,merge=true){
+  const out=[];const re=merge?/\d{1,3}(?:\.\d{3})+,\d{1,2}(?!\d)|\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d{1,3})?(?!\d)|\d+(?:[.,]\d{1,3})?/g:/\d{1,3}(?:\.\d{3})+,\d{1,2}(?!\d)|\d+(?:[.,]\d{1,3})?/g;let m;
+  while((m=re.exec(line))){const t=m[0];let v;
+    if(/^\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(t))v=parseFloat(t.replace(/\./g,'').replace(',','.'));
+    else v=parseFloat(t.replace(/[ \u00a0]/g,'').replace(',','.'));
+    if(!isNaN(v))out.push({v,s:t,i:m.index});}
+  return out;
+}
+const TOT={net:/net\s*[aà]\s*pay|montant\s*total|total\s*(ttc|a\s*payer|general)|^\W*total\b/i,old:/ancien\s*solde|solde\s*pr[eé]c/i,pay:/versem|vers[eé]|acompte/i,rest:/reste\s*[aà]\s*pay|nouveau\s*sold|nouveau\s*soide|solde\s*actuel/i,ht:/total\s*ht/i};
+const SKIP=/\btotal|\bnet\s*[aà]|\bsold|\bsoide|versem|\breste\b|\bremise|paquets|articles|arr[eê]t[eé]|\bsomme\b|livreur|paiement|[eé]tabli|\bmerci|\bclient\b|\bt[eé]l\b|\bfax\b|adresse|\bpage\b|n[°o]\s*:|r[eé]f[eé]rence|d[eé]signation|quantit|\bprix\b|montant/i;
+function lastNum(line){const n=nums(line);return n.length?n[n.length-1].v:null;}
+function close(a,b){return Math.abs(a-b)<=Math.max(1.5,Math.abs(b)*0.012);}
+function parseLine(raw){
+  let line=raw.replace(/\(\s*[\dOo$*]+\s*[x×X*]?\s*[\dOo]+\s*\)/g,' ').replace(/[|!\[\]{}]/g,' ').replace(/^\s*\d{1,3}\s+(?=\D)/,' ');
+  const letters=(line.match(/[A-Za-zÀ-ÿ]{3,}/g)||[]);if(!letters.length)return null;
+  if(SKIP.test(line))return null;
+  const clean=N=>N.filter(n=>{const after=line.slice(n.i+n.s.length,n.i+n.s.length+3);const before=line.slice(Math.max(0,n.i-1),n.i);const dec=/[.,]\d/.test(n.s);return !/^\s?(G|KG|L|ML|CL|GR)\b/i.test(after)&&!/[A-Za-z\/]/.test(before)&&(dec||!/^[A-Za-z]/.test(after));});
+  const NM=clean(nums(line,true)),NS=clean(nums(line,false));const N=NM;
+  // both readings of grouped numbers ("6 300.00" = 6300 or 6 and 300), in reading order
+  const U=[...NM,...NS.filter(n=>!NM.some(m=>m.i===n.i&&m.v===n.v))].sort((a,b)=>a.i-b.i||b.s.length-a.s.length);
+  if(!N.length)return null;
+  // name = longest run of words without digits
+  const toks=line.split(/\s+/);const wi=toks.map((t,i)=>(t.match(/[A-Za-zÀ-ÿ]/g)||[]).length>=2&&!/^\d/.test(t)?i:-1).filter(i=>i>=0);
+  const name=wi.length?toks.slice(wi[0],wi[wi.length-1]+1).filter(t=>!/^[\d.,]+$/.test(t)).join(' ').replace(/^[^A-Za-zÀ-ÿ]+/,''):'';
+  const triple=V=>{let best=null;
+  for(let a=0;a<V.length;a++)for(let b=0;b<V.length;b++)for(let c=0;c<V.length;c++){
+    if(a===b||b===c||a===c)continue;const q=V[a],p=V[b],t=V[c];
+    if(q>0&&p>0&&t>0&&q<=5000&&close(q*p,t)&&t>=p*0.05){const sc=(c>a&&c>b?2:0)+(b>a?1:0)+(p>q?0.5:0);if(!best||sc>best.sc)best={q,p,t,sc};}}return best;};
+  const best=triple(NM.map(n=>n.v))||triple(U.map(n=>n.v));const V=NM.map(n=>n.v).filter(v=>v>0);
+  if(best)return {name:name.trim(),qty:best.q,price:best.p,total:best.t,ok:true,raw};
+  // no check possible: quantity and price are usually the last two numbers
+  if(V.length>=2){const q=V[V.length-2],p=V[V.length-1];if(q>0&&q<=5000&&p>0)return {name:name.trim(),qty:q,price:p,total:q*p,ok:false,nums:V,raw};}
+  if(V.length===1&&name)return {name:name.trim(),qty:0,price:0,total:0,ok:false,nums:V,raw};
+  return null;
+}
+function parse(text){
+  const lines=text.split(/\n/).map(l=>l.trim()).filter(Boolean);const res={lines:[],tot:{},date:null,pay:null,text};
+  for(const l of lines){
+    for(const[k,re]of Object.entries(TOT)){if(re.test(l)){const v=lastNum(l.replace(/^.*?(net|total|solde|soide|versem\w*|reste\s*[aà]\s*pay\w*)/i,''));if(v!=null)res.tot[k]=Math.abs(v)*(/-\s*[\d ]+[.,]\d+\s*$/.test(l)&&k==='rest'?-1:1);}}
+    const d=l.match(/\b([0-3]?\d)[\/.-]([01]?\d)[\/.-](20\d\d)\b/);if(d&&!res.date){const dd=+d[1],mm=+d[2];if(dd>=1&&dd<=31&&mm>=1&&mm<=12)res.date=`${d[3]}-${String(mm).padStart(2,'0')}-${String(dd).padStart(2,'0')}`;}
+    if(/esp[eè]ce|cash|comptant/i.test(l))res.pay=res.pay||'cash';if(/[aà]\s*terme|cr[eé]dit/i.test(l))res.pay='credit';
+    const pl=parseLine(l);if(pl)res.lines.push(pl);else if(/reste|solde/i.test(l)&&/\(\s*\d+\s*[x×]\s*\d+\s*\)/i.test(l)){const v=lastNum(l);if(v>0)(res.carry??=[]).push(v);}
+  }
+  // balance check: old + net - paid = rest
+  const t=res.tot;if(t.net!=null&&t.old!=null&&t.pay!=null&&t.rest!=null)res.balanceOk=close(t.old+t.net-t.pay,t.rest);
+  if(t.net>0)res.lines.forEach(l=>{if(l.total>t.net*1.05){l.ok=false;l.qty=0;l.price=0;l.total=0;}});
+  const sum=res.lines.reduce((a,l)=>a+l.total,0);res.sum=sum;if(t.net!=null)res.sumOk=close(sum,t.net);
+  if(t.net!=null&&!res.sumOk&&res.carry){const c=res.carry.find(c=>close(sum+c,t.net));if(c){res.carried=c;res.sumOk=true;}}
+  return res;
+}
+// ---- item matching
+function lev(a,b){const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[n];}
+function tokSim0(a,b){if(a===b)return 1;if(a.length>=4&&b.startsWith(a))return 0.92;if(b.length>=4&&a.startsWith(b))return 0.9;const d=lev(a,b);return 1-d/Math.max(a.length,b.length);}
+function tokSim(a,b){let s=tokSim0(a,b);if(a.length>=5)s=Math.max(s,tokSim0(a.slice(1),b)*0.97);return s;}
+// words suppliers print -> item (learned aliases come first)
+const KW={MOZZA:'Mozzarella (900 g)',MOZZARELLA:'Mozzarella (900 g)',LESIEUR:'Mayonnaise',MAYO:'Mayonnaise',MAYONNAISE:'Mayonnaise',KERRYGOLD:'Cheddar',SAFINA:'Farine (sac)',FARINE:'Farine (sac)',FARENE:'Farine (sac)',
+ CHAMPIGNON:'Champignons (boîte)',CHAMPIMON:'Champignons (boîte)',SIDPA:'Poulet fumé',DESOSSE:'Poulet désossé',BLANC:'Blanc de poulet',KEBDA:'Kebda (foie de poulet)',HOLLANDI:'Gruyère',
+ TORTILLA:'Tortilla tacos',KETCHUP:'Ketchup',THON:'Thon',OLIVE:'Olives',OLIVES:'Olives',RIZ:'Riz',YAOURT:'Yaourt',CHEDDAR:'Cheddar',GRUYERE:'Gruyère',MAASDAM:'Maasdam',MASDAM:'Maasdam',BRIE:'Brie',COOK:'Cook cheese',
+ CAMEMBERT:'Camembert',HUILE:'Huile de friture',LEVURE:'Levure',HACHEE:'Viande hachée',OEUF:'Oeufs (plateau 30)',OEUFS:'Oeufs (plateau 30)',PATATE:'Pomme de terre',BOITE:'Boîte pizza'};
+// names: list of known item names; aliases: {normOcrName: itemName}
+function matchItem(ocrName,names,aliases){
+  const k=norm(ocrName);if(!k)return null;
+  if(aliases&&aliases[k])return {item:aliases[k],score:1,learned:true};
+  // learned aliases with nearly the same text
+  if(aliases)for(const[ak,v]of Object.entries(aliases)){if(lev(ak,k)<=Math.max(2,Math.floor(k.length*0.15)))return {item:v,score:0.97,learned:true};}
+  const ot=k.split(' ').filter(t=>t.length>=3&&!/^\d/.test(t));let best=null;
+  for(const t of ot){for(const[w,it]of Object.entries(KW)){const sc=w.length<=4?(t===w||t.startsWith(w)?1:0):tokSim(t,w);if(sc>=0.85&&names.includes(it)&&(!best||sc>best.score))best={item:it,score:Math.min(1,sc),kw:true};}}
+  if(best)return best;
+  for(const n of names){const nt=norm(n).split(' ').filter(t=>t.length>=3&&!/^\d/.test(t));if(!nt.length)continue;
+    // score = best token pair, small bonus when more tokens match
+    let s=0,hits=0;for(const a of ot){let bs=0;for(const b of nt)bs=Math.max(bs,tokSim(a,b));if(bs>=0.75)hits++;s=Math.max(s,bs);}
+    const sc=s+Math.min(hits-1,2)*0.03;if(!best||sc>best.score)best={item:n,score:sc};}
+  return best&&best.score>=0.78?best:null;
+}
+// supplier fingerprint = distinctive words of the invoice header
+const COMMON=new Set('FACTURE BON LIVRAISON CLIENT DESIGNATION QUANTITE PRIX MONTANT TOTAL PAYER SOLDE ANCIEN VERSEMENT RESTE MERCI ADRESSE PAIEMENT ESPECE TERME PAGE REFERENCE UNITE REMISE NOUVEAU PRECEDENT STAR PIZZ PIZZA STARPIZ STARPIZZ CHOUPOT CHOUPAUT HOUARI ARTICLES NBRE PAQUETS ETABLI LIVREUR DINARS MILLE CENTS SOMME PRESENT ARRETE'.split(' '));
+function fingerprint(text){const s=new Set();norm(text).split(' ').forEach(t=>{if(t.length>=4&&!/^\d+$/.test(t)&&!COMMON.has(t))s.add(t);});return [...s].slice(0,80);}
+function matchSupplier(text,fps){const f=new Set(fingerprint(text));let best=null;for(const[sup,words]of Object.entries(fps||{})){if(!words.length)continue;let h=0;words.forEach(w=>{if(f.has(w))h++;});const sc=h/Math.min(words.length,f.size||1);if(h>=3&&(!best||sc>best.sc))best={sup,sc,h};}return best&&best.sc>=0.25?best.sup:null;}
+return {parse,parseLine,nums,matchItem,fingerprint,matchSupplier,norm};
+})();
+// ---------- scanner: free OCR in the phone (Tesseract, files hosted in ./ocr) ----------
+let OCRW=null,SCAN=null,LEARN={alias:{},fp:{}},LEARNSHA=null;
+const LEARNPATH='learn.json',QKEY='sp_ex_queue';
+async function ghGetJ(path){const r=await fetch(`https://api.github.com/repos/${ghRepo()}/contents/${path}?t=${Date.now()}`,{headers:{Authorization:'Bearer '+ghTok(),Accept:'application/vnd.github+json'},cache:'no-store'});
+  if(r.status===404)return {obj:null,sha:null};if(!r.ok)throw new Error('GitHub '+r.status);const j=await r.json();return {obj:JSON.parse(b64u8(j.content)),sha:j.sha};}
+async function ghPutJ(path,obj,sha,msg){const body={message:msg,content:u8b64(JSON.stringify(obj,null,1))};if(sha)body.sha=sha;
+  const r=await fetch(`https://api.github.com/repos/${ghRepo()}/contents/${path}`,{method:'PUT',headers:{Authorization:'Bearer '+ghTok(),Accept:'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.status===409||r.status===422)return null;if(!r.ok)throw new Error('GitHub '+r.status);return (await r.json()).content.sha;}
+async function learnLoad(){try{const g=await ghGetJ(LEARNPATH);if(g.obj){LEARN={alias:{},fp:{},...g.obj};LEARNSHA=g.sha;}}catch(e){}}
+async function learnSave(add){
+  for(let k=0;k<4;k++){const g=await ghGetJ(LEARNPATH);const cur={alias:{},fp:{},...(g.obj||{})};
+    Object.assign(cur.alias,add.alias||{});for(const[s,w]of Object.entries(add.fp||{}))cur.fp[s]=[...new Set([...(cur.fp[s]||[]),...w])].slice(-150);
+    const sha=await ghPutJ(LEARNPATH,cur,g.sha,'Learn invoice words');if(sha){LEARN=cur;LEARNSHA=sha;return;}}
+}
+async function ocrWorker(onp){
+  if(OCRW)return OCRW;const base=new URL('ocr/',location.href).href;
+  if(!window.Tesseract)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src=base+'tesseract.min.js';s.onload=ok;s.onerror=()=>ko(new Error('ocr'));document.head.append(s);});
+  OCRW=await Tesseract.createWorker('fra',1,{workerPath:base+'worker.min.js',corePath:base.replace(/\/$/,''),langPath:base.replace(/\/$/,''),gzip:true,workerBlobURL:false,
+    logger:m=>{if(onp&&m.progress!=null)onp(m.status,m.progress);}});
+  return OCRW;
+}
+function rotCanvas(img,rot,max){const k=Math.min(1,max/Math.max(img.width,img.height));const w=Math.round(img.width*k),h=Math.round(img.height*k);const c=document.createElement('canvas');const sw=rot%180!==0;c.width=sw?h:w;c.height=sw?w:h;const g=c.getContext('2d');g.translate(c.width/2,c.height/2);g.rotate(rot*Math.PI/180);g.drawImage(img,-w/2,-h/2,w,h);return c;}
+function scanMsg(t,cls){const m=$('#scan-msg');m.className='muted'+(cls?' '+cls:'');m.textContent=t;}
+async function scanFile(file,forceRot){
+  const st=$('#scan-box');st.classList.remove('hidden');
+  try{
+    scanMsg(tr('Preparing the reader… (first time: about 5 MB, then it is saved on the phone)'));
+    const w=await ocrWorker((s,p)=>{if(/load|init/i.test(s))scanMsg(tr('Loading the reader')+` ${Math.round(p*100)}%`);});
+    const img=await createImageBitmap(file);
+    $('#scan-thumb').src=URL.createObjectURL(file);
+    let rot=forceRot;
+    if(rot==null){scanMsg(tr('Finding which way the photo is turned…'));const q={};
+      for(const r of [0,270,90]){const res=await w.recognize(rotCanvas(img,r,900));q[r]=res.data.confidence;if(r===0&&q[0]>=62)break;}
+      rot=+Object.keys(q).sort((a,b)=>q[b]-q[a])[0];}
+    scanMsg(tr('Reading the invoice…'));
+    const res=await w.recognize(rotCanvas(img,rot,2200));
+    SCAN={file,rot,text:res.data.text,conf:res.data.confidence,p:OCRP.parse(res.data.text)};
+    scanFill(SCAN);
+  }catch(e){scanMsg(tr('Could not read this photo. Fill it by hand or take a new photo.')+' ('+(e.message||e)+')','down');}
+}
+function knownItems(){return [...new Set([...Object.keys(ITEMS),...EX.list.flatMap(x=>exLinesOf(x).map(l=>l.item.trim()))])];}
+function scanFill(S){
+  const p=S.p;document.querySelector('input[name=exk][value=buy]').checked=true;exKindSet();
+  // supplier
+  const sup=OCRP.matchSupplier(S.text,LEARN.fp);if(sup){const name=(EX.list.find(x=>supKey(x)===sup)||{}).supplier||sup;exPickSupplier(name,true);}
+  // date (only if plausible: within the last 60 days)
+  if(p.date){const d=new Date(p.date),now=new Date();if(d<=now&&now-d<60*864e5)$('#ex-date').value=p.date;}
+  if(p.pay){const r=document.querySelector(`input[name=expay][value=${p.pay==='credit'?'credit':'cash'}]`);if(r)r.checked=true;}
+  // lines
+  $('#ex-lines').replaceChildren();const names=knownItems();let nOk=0,nWarn=0;
+  const allOk=p.sumOk;
+  p.lines.forEach(l=>{
+    const m=OCRP.matchItem(l.name,names,LEARN.alias);const item=m?m.item:l.name;
+    const lp=m?lastPrice(m.item):null;let price=l.price,qty=l.qty,note='';let ok=l.ok||allOk;
+    if(lp&&lp.p>0&&price&&Math.abs(price-lp.p)/lp.p<=0.01&&m)ok=true;
+    if(lp&&lp.p>0){if(!price){price=r2(lp.p);note=tr('usual price');ok=false;}else if(Math.abs(price-lp.p)/lp.p>0.35){note=`${tr('read')} ${fmt(price)}, ${tr('usual')} ${fmt(lp.p)}`;price=r2(lp.p);ok=false;}}
+    if(!m){ok=false;note=note||tr('unknown item: choose it once, it will be learned');}
+    if(!qty)ok=false;
+    const row=exLineRow({item,qty:qty||'',unit:(lp&&lp.u)||(ITEMS[item]||[])[0]||'kg',price:price||''});
+    row.dataset.ocr=OCRP.norm(l.name);row.classList.add(ok?'l-ok':'l-warn');if(note)row.querySelector('span.muted').title=note;
+    if(note)row.append(el('div',{class:'muted lnote'},'⚠ '+note));ok?nOk++:nWarn++;});
+  // category = where most of the money goes
+  const cw={};exReadLines().forEach(l=>{const c=(ITEMS[l.item]||[])[1];if(c)cw[c]=(cw[c]||0)+(l.qty*l.price||1);});const topc=Object.entries(cw).sort((a,b)=>b[1]-a[1])[0];if(topc&&EXCATS.includes(topc[0]))$('#ex-cat').value=topc[0];
+  // totals
+  const a=$('#ex-amt');if(p.carried){a.value=r2(p.sum);a.dataset.auto='';}else if(p.tot.net>0){a.value=r2(p.tot.net);a.dataset.auto='';}else exSum();
+  exSum();
+  const vb=$('#ex-vers');if(p.tot.pay>0){vb.classList.remove('hidden');$('#ex-vers-amt').textContent=fmt(p.tot.pay);$('#ex-vers-cb').checked=true;$('#ex-vers-cb').dataset.v=p.tot.pay;}else{vb.classList.add('hidden');$('#ex-vers-cb').checked=false;}
+  const parts=[`${p.lines.length} ${tr('lines read')}`,`${nOk} ${tr('checked')}`];if(nWarn)parts.push(`${nWarn} ${tr('to check (orange)')}`);
+  let bal='';if(p.balanceOk)bal=' · ✓ '+tr('supplier balance adds up');if(p.carried)bal+=` · ${tr('old balance printed on the invoice')} (${fmt(p.carried)} DA) ${tr('not counted twice')}`;if(p.tot.rest!=null)SCAN.rest=p.tot.rest;
+  scanMsg((p.lines.length?parts.join(' · '):tr('No lines found: enter the total, the photo is kept.'))+bal+(S.conf<45?' · '+tr('blurry photo: take it flat, close and in good light'):''),p.lines.length&&!nWarn?'up':'');
+  // photo is attached to the entry
+  try{const dt=new DataTransfer();dt.items.add(S.file);$('#ex-photo').files=dt.files;}catch(e){}$('#ex-photo-l').textContent='Photo ready ✓';i18nApply($('#ex-photo-l').parentNode);
+  i18nApply($('#ex-form'));
+}
+function scanLearnFromForm(supplier){
+  const alias={};document.querySelectorAll('#ex-lines .exl').forEach(r=>{const k=r.dataset.ocr;const it=r.querySelector('input').value.trim();if(k&&it)alias[k]=it;});
+  const fp={};if(SCAN&&supplier)fp[supplier.trim().toLowerCase()]=OCRP.fingerprint(SCAN.text);
+  if(Object.keys(alias).length||Object.keys(fp).length)learnSave({alias,fp}).catch(()=>{});
+}
+// ---------- offline queue: nothing is lost without internet ----------
+const qGet=()=>{try{return JSON.parse(localStorage.getItem(QKEY)||'[]');}catch(e){return [];}};
+const qSet=q=>{try{localStorage.setItem(QKEY,JSON.stringify(q));}catch(e){throw new Error('phone storage full');}exQueueUI();};
+function exQueueUI(){const n=qGet().length,b=$('#ex-queue');if(!b)return;b.classList.toggle('hidden',!n);b.textContent=`⏳ ${n} ${tr('waiting to be sent (no internet). They will be sent automatically.')}`;}
+let qBusy=false;
+async function exFlush(){
+  if(qBusy||!ghTok())return;let q=qGet();if(!q.length)return;qBusy=true;
+  try{while(q.length){const job=q[0];
+      if(job.photoB64&&!job.done){await ghPutFile(job.it.photo,job.photoB64,`Photo ${job.it.date} ${job.it.supplier||''}`);job.done=true;}
+      await exSave(l=>{if(!l.some(x=>x.id===job.it.id))l.push(job.it);if(job.vers&&!l.some(x=>x.id===job.vers.id))l.push(job.vers);return l;},`Invoice ${job.it.date} ${job.it.amount} DA ${job.it.supplier||''}`);
+      q.shift();qSet(q);}
+    exLists();render();
+  }catch(e){}qBusy=false;exQueueUI();
+}
+window.addEventListener('online',()=>exFlush());setInterval(()=>exFlush(),60000);
 function exSetupUI(){
   const has=!!ghTok()&&EX.loaded;
   $('#exp-setup').classList.toggle('hidden',has);$('#exp-main').classList.toggle('hidden',!has);
@@ -849,11 +1052,11 @@ function exSum(){const ls=exReadLines(),s=ls.reduce((a,l)=>a+l.qty*l.price,0),a=
   $('#ex-sum').textContent=s>0?`${tr('Lines total')}: ${fmt(s)} DA`+(a.value&&Math.abs(+a.value-s)>1?` · ${tr('difference')} ${fmt(+a.value-s)} DA`:''):'';}
 function exKindSet(){const k=document.querySelector('input[name=exk]:checked').value;$('#ex-form').classList.toggle('ex-pay',k==='pay');$('#ex-add').textContent=k==='pay'?'Save payment':'Save';i18nApply($('#ex-add'));
   if(k==='pay'&&document.querySelector('input[name=expay]:checked').value==='credit')document.querySelector('input[name=expay][value=till]').checked=true;}
-function exPickSupplier(name){
+function exPickSupplier(name,fromScan){
   $('#ex-sup').value=name;const k=name.trim().toLowerCase();
   const prev=EX.list.filter(x=>supKey(x)===k&&exKind(x)==='buy').sort((a,b)=>(a.date+a.added)<(b.date+b.added)?1:-1)[0];
   if(prev){if(EXCATS.includes(prev.category))$('#ex-cat').value=prev.category;const r=document.querySelector(`input[name=expay][value=${exPay(prev)}]`);if(r&&document.querySelector('input[name=exk]:checked').value==='buy')r.checked=true;
-    if(!exReadLines().length&&prev.lines&&prev.lines.length)prev.lines.forEach(l=>exLineRow({item:l.item,unit:l.unit,price:r2(l.price)}));}
+    if(!fromScan&&!exReadLines().length&&prev.lines&&prev.lines.length)prev.lines.forEach(l=>exLineRow({item:l.item,unit:l.unit,price:r2(l.price)}));}
   document.querySelectorAll('#ex-supchips button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===name?'true':'false'));
 }
 function exLists(){
@@ -864,7 +1067,7 @@ function exLists(){
   const items=[...new Set([...Object.keys(ITEMS),...EX.list.flatMap(x=>exLinesOf(x).map(l=>l.item.trim()))])].sort((a,b)=>a.localeCompare(b,'fr'));
   $('#ex-items').replaceChildren(...items.map(x=>el('option',{value:x,label:ITEMS[x]?tr(ITEMS[x][1]):''})));
 }
-function exReset(){['#ex-amt','#ex-note','#ex-sup'].forEach(q=>$(q).value='');$('#ex-amt').dataset.auto='';$('#ex-lines').replaceChildren();$('#ex-photo').value='';$('#ex-photo-l').textContent='Invoice photo';i18nApply($('#ex-photo-l').parentNode);$('#ex-sum').textContent='';
+function exReset(){SCAN=null;$('#scan-box').classList.add('hidden');$('#ex-vers').classList.add('hidden');$('#ex-vers-cb').checked=false;$('#scan-file').value='';['#ex-amt','#ex-note','#ex-sup'].forEach(q=>$(q).value='');$('#ex-amt').dataset.auto='';$('#ex-lines').replaceChildren();$('#ex-photo').value='';$('#ex-photo-l').textContent='Invoice photo';i18nApply($('#ex-photo-l').parentNode);$('#ex-sum').textContent='';
   document.querySelectorAll('#ex-supchips button').forEach(b=>b.setAttribute('aria-pressed','false'));}
 function exInit(){
   $('#ex-cat').replaceChildren(...EXCATS.map(x=>new Option(x,x)));
@@ -886,17 +1089,33 @@ function exInit(){
     const sup=$('#ex-sup').value.trim();if(kind==='pay'&&!sup){$('#ex-msg').textContent=tr('Write the supplier you paid.');$('#ex-sup').focus();return;}
     const pay=document.querySelector('input[name=expay]:checked').value;
     const it={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),kind,date:$('#ex-date').value,amount:r2(amt),supplier:sup,pay,note:$('#ex-note').value.trim(),added:new Date().toISOString()};
-    if(kind==='buy'){it.category=$('#ex-cat').value;const ls=exReadLines().filter(l=>l.item);if(ls.length)it.lines=ls.map(l=>({...l,price:r2(l.price)}));}
+    if(kind==='buy'){it.category=$('#ex-cat').value;const ls=exReadLines().filter(l=>l.item);if(ls.length)it.lines=ls.map(l=>({...l,price:r2(l.price)}));if(SCAN){it.ocr=SCAN.text.slice(0,4000);it.scanned=true;}}
     else it.category='Payment';
-    EX.busy=true;$('#ex-add').disabled=true;
+    let vers=null;if(kind==='buy'&&sup&&$('#ex-vers-cb').checked&&+$('#ex-vers-cb').dataset.v>0)vers={id:it.id+'v',kind:'pay',date:it.date,amount:r2(+$('#ex-vers-cb').dataset.v),supplier:sup,pay:pay==='credit'?'till':pay,category:'Payment',note:tr('versement on the invoice'),added:it.added};
+    const rest=SCAN&&SCAN.rest!=null?SCAN.rest:null;
+    EX.busy=true;$('#ex-add').disabled=true;let photoB64=null;
     try{
-      const f=$('#ex-photo').files[0];
-      if(f){$('#ex-msg').textContent=tr('Sending the photo…');const path=`photos/${it.date.slice(0,7)}/${it.date}_${it.id}.jpg`;await ghPutFile(path,await shrinkPhoto(f),`Photo ${it.date} ${sup}`);it.photo=path;}
-      $('#ex-msg').textContent=tr('Saving…');
-      await exSave(l=>{l.push(it);return l;},`${kind==='pay'?'Payment':'Invoice'} ${it.date} ${it.amount} DA ${sup||it.category}`);
-      exReset();$('#ex-msg').textContent=tr('Saved.')+` ${sup} ${fmt(it.amount)} DA`;exLists();render();}
+      const f=$('#ex-photo').files[0]||(SCAN&&SCAN.file);
+      if(f){$('#ex-msg').textContent=tr('Preparing the photo…');photoB64=await shrinkPhoto(f);it.photo=`photos/${it.date.slice(0,7)}/${it.date}_${it.id}.jpg`;}
+      if(kind==='buy')scanLearnFromForm(sup);
+      try{
+        if(photoB64){$('#ex-msg').textContent=tr('Sending the photo…');await ghPutFile(it.photo,photoB64,`Photo ${it.date} ${sup}`);}
+        $('#ex-msg').textContent=tr('Saving…');
+        await exSave(l=>{l.push(it);if(vers)l.push(vers);return l;},`${kind==='pay'?'Payment':'Invoice'} ${it.date} ${it.amount} DA ${sup||it.category}`);
+        let msg=tr('Saved.')+` ${sup} ${fmt(it.amount)} DA`+(vers?` + ${tr('versement')} ${fmt(vers.amount)} DA`:'');
+        if(rest!=null&&sup){const o=exOwed().find(o=>o.name.toLowerCase()===sup.toLowerCase());const mine=o?o.owed:0;
+          msg+=Math.abs(mine-rest)<=2?` · ✓ ${tr('your balance matches the supplier')} (${fmt(rest)} DA)`:` · ⚠ ${tr('supplier says you owe')} ${fmt(rest)} DA, ${tr('the dashboard says')} ${fmt(mine)} DA`;}
+        exReset();$('#ex-msg').textContent=msg;
+      }catch(net){
+        if(!/GitHub 4/.test(net.message)){const q=qGet();q.push({it,vers,photoB64});qSet(q);exReset();$('#ex-msg').textContent=tr('No internet: kept on this phone, it will be sent automatically.');}
+        else throw net;
+      }
+      exLists();render();}
     catch(x){$('#ex-msg').textContent=tr('Not saved: check your internet connection and try again.')+' ('+x.message+')';}
     EX.busy=false;$('#ex-add').disabled=false;});
+  $('#scan-file').addEventListener('change',()=>{const f=$('#scan-file').files[0];if(f)scanFile(f);});
+  $('#scan-rot').onclick=()=>{if(SCAN)scanFile(SCAN.file,(SCAN.rot+90)%360);};
+  $('#scan-clear').onclick=()=>exReset();
   $('#ex-refresh').onclick=async()=>{await exLoad();exLists();render();};
   $('#tbl-exp').addEventListener('click',async e=>{const ph=e.target.closest('[data-photo]');if(ph){e.preventDefault();exShowPhoto(ph.dataset.photo);return;}
     const td=e.target.closest('td');if(!td||td!==td.parentNode.lastChild)return;const id=td.parentNode.dataset.id;if(!id||EX.busy)return;
@@ -910,7 +1129,7 @@ function exInit(){
       if(ls.length)ls.forEach(l=>rows.push([...base,l.item,l.qty,l.unit,r2(l.price),r2(l.qty*l.price),...tail]));else rows.push([...base,'','','','','',...tail]);});
     const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download='depenses-starpizz.csv';a.click();};
-  exLoad().then(()=>{exLists();if(state.tab==='exp'||state.tab==='day')render();});
+  exLoad().then(()=>{exLists();if(state.tab==='exp'||state.tab==='day')render();learnLoad();exFlush();exQueueUI();});
 }
 const lastSalesYM=()=>D.last_day.slice(0,7);
 const exIn=(f,t)=>EX.list.filter(x=>inR(x.date.slice(0,7),f,t>=lastSalesYM()?'9999-12':t));
