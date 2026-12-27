@@ -90,6 +90,7 @@ tr.cut td{border-bottom:2px solid var(--c1)}
 </head>
 <body>
 <div id="login" class="card">
+  <div style="text-align:right"><button class="langbtn" type="button" aria-label="Langue / Language">FR</button></div>
   <h1>Sales dashboard</h1>
   <p class="muted">Private. Enter the password to unlock.</p>
   <form id="lf"><input id="pw" type="password" autocomplete="current-password" placeholder="Password" autofocus>
@@ -100,7 +101,7 @@ tr.cut td{border-bottom:2px solid var(--c1)}
 
 <div id="app" class="wrap hidden">
   <header>
-    <div class="hdr"><h1>STARPIZZ sales</h1><button id="lock" title="Lock and forget this device">Lock</button></div>
+    <div class="hdr"><h1>STARPIZZ sales</h1><span><button class="langbtn" type="button" aria-label="Langue / Language">FR</button> <button id="lock" title="Lock and forget this device">Lock</button></span></div>
     <p class="muted" id="sub"></p>
   </header>
   <nav class="tabs" id="tabs">
@@ -197,6 +198,90 @@ const fK=v=>Math.abs(v)>=1e6?(v/1e6).toFixed(1)+'M':Math.abs(v)>=1e3?Math.round(
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const ymLabel=ym=>MON[+ym.slice(5)-1]+' '+ym.slice(0,4);
+// ---------- French / English ----------
+let LANG=(()=>{try{const v=localStorage.getItem('sp_lang');if(v)return v;}catch(e){}return /^fr/i.test(navigator.language||'')?'fr':'en';})();
+const MONS={en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],fr:['janv','févr','mars','avr','mai','juin','juil','août','sept','oct','nov','déc']};
+const DOWS={en:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],fr:['lun','mar','mer','jeu','ven','sam','dim']};
+const DOWL=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const DOWLS={en:['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],fr:['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche']};
+const FR={
+'Sales dashboard':'Tableau des ventes','Private. Enter the password to unlock.':'Privé. Entrez le mot de passe pour ouvrir.','Password':'Mot de passe',
+'Remember on this device':'Se souvenir sur cet appareil','Unlock':'Ouvrir','Unlocking…':'Ouverture…','Opening…':'Ouverture…',
+'Wrong password (or the data file could not load).':'Mot de passe incorrect (ou les données n’ont pas pu être chargées).',
+'Data was updated: enter the password again.':'Les données ont été mises à jour : entrez à nouveau le mot de passe.',
+'STARPIZZ sales':'Ventes STARPIZZ','Lock':'Verrouiller','Lock and forget this device':'Verrouiller et oublier cet appareil',
+'From':'Du','To':'Au','This year':'Cette année','12 months':'12 mois','All':'Tout',
+'Day':'Jour','Overview':'Vue d’ensemble','Rush hours':'Heures de pointe','Products':'Produits','Menu':'Menu','Prices':'Prix','Discounts & cash':'Remises & caisse',
+'Previous day':'Jour précédent','Next day':'Jour suivant','Last day':'Dernier jour',
+'Sales by hour that day':'Ventes par heure ce jour-là','Blue = this day. Grey = average of the same weekday over the 4 weeks before.':'Bleu = ce jour. Gris = moyenne du même jour de la semaine sur les 4 semaines précédentes.',
+'Last 30 days':'30 derniers jours','Click a bar to open that day.':'Touchez une barre pour ouvrir ce jour.','What sold that day':'Ce qui s’est vendu ce jour-là',
+'Revenue by month':'Chiffre d’affaires par mois','Grey bar = same month one year earlier.':'Barre grise = même mois un an plus tôt.',
+'Revenue per open day, by month':'CA par jour ouvert, par mois','Removes the effect of closed days (Ramadan, Eid).':'Enlève l’effet des jours fermés (Ramadan, Aïd).',
+'Year by year':'Année par année',
+'When it gets busy: average tickets per 30 minutes':'Quand ça se remplit : tickets moyens par 30 minutes',
+'For the period chosen above. Darker = busier. Use it to plan staff and prep.':'Pour la période choisie. Plus foncé = plus de monde. Utile pour planifier le personnel et la préparation.',
+'Tickets':'Tickets','Revenue':'Chiffre d’affaires','Busiest 30-minute slots':'Créneaux de 30 min les plus chargés',
+'Share of revenue by hour':'Part du CA par heure','Takeaway share by hour':'Part à emporter par heure','Takeaway was recorded from 2024.':'L’emporté est enregistré depuis 2024.',
+'Average revenue per weekday':'CA moyen par jour de la semaine','Best and worst days':'Meilleurs et pires jours',
+'Revenue by category':'CA par catégorie','All products':'Tous les produits','Search a product…':'Chercher un produit…','All categories':'Toutes les catégories',
+'Online menu items, ranked by sales':'Articles du menu en ligne, classés par ventes','All sections':'Toutes les sections',
+'Selling price by month (DA)':'Prix de vente par mois (DA)','Median price on the ticket each month.':'Prix médian sur le ticket chaque mois.','Quantity sold by month':'Quantité vendue par mois',
+'Discounts by month (DA)':'Remises par mois (DA)','Discount types':'Types de remise','From the POS monthly reports.':'Selon les rapports mensuels de la caisse.',
+'Cash taken out of the till':'Argent sorti de la caisse',
+'From the POS monthly reports (daily closing withdrawals are not included). Missing report months are not counted.':'Selon les rapports mensuels de la caisse (les prélèvements de clôture ne sont pas inclus). Les mois sans rapport ne sont pas comptés.',
+'Search a label (e.g. POULET)…':'Chercher un libellé (ex. POULET)…',
+'A business day runs 06:00–05:59: after-midnight sales count for the evening before.':'Une journée va de 06:00 à 05:59 : les ventes après minuit comptent pour la veille.',
+'Sales':'Ventes','Average ticket':'Ticket moyen','Rush of the day':'Pointe du jour','Discounts / takeaway':'Remises / emporté','vs 4-week average':'vs moyenne 4 semaines',
+'Revenue per open day':'CA par jour ouvert','Open days':'Jours ouverts','in this period':'sur la période','Discounts given':'Remises accordées','Takeaway':'À emporter','of tickets':'des tickets',
+'vs a year earlier':'vs un an plus tôt','No data for this period.':'Pas de données pour cette période.','No data.':'Pas de données.','No sales on this day.':'Aucune vente ce jour-là.',
+'Closed / no sales':'Fermé / aucune vente','Product':'Produit','Category':'Catégorie','Qty':'Qté','Revenue (DA)':'CA (DA)','Share':'Part','Avg price':'Prix moyen',
+'vs year earlier':'vs an dernier','new':'nouveau','Year':'Année','Avg ticket':'Ticket moyen','Per open day':'Par jour ouvert','Discounts':'Remises',
+'Best':'Meilleur','Lowest':'Plus bas','Date':'Date','Biggest rush':'Plus grosse pointe','Lunch peak':'Pointe du midi','Evening peak':'Pointe du soir',
+'Busiest weekday slot':'Créneau le plus chargé','Time':'Heure','Avg tickets per day':'Tickets moyens / jour','Avg revenue per day (DA)':'CA moyen / jour (DA)','Busiest on':'Plus chargé le',
+'Menu item':'Article','Section':'Section','Menu price':'Prix menu','Cumul':'Cumul','Till name':'Nom en caisse',
+'100% (free) discounts':'Remises 100 % (offert)','Cash taken from till':'Argent sorti de la caisse','Monthly reports found':'Rapports mensuels trouvés','months in this period':'mois sur la période',
+'Type':'Type','Amount (DA)':'Montant (DA)','Lines':'Lignes','Label':'Libellé','Total (DA)':'Total (DA)','Times':'Fois','Month':'Mois',
+'POULET FRIT (KENTAKI)':'POULET FRIT (KENTAKI)'
+};
+const PAT=[
+[/^Every till ticket from (.+) to (.+)\. Amounts in DA\. Updated (.+)\.$/,'Tous les tickets de caisse du $1 au $2. Montants en DA. Mis à jour le $3.'],
+[/^Compared with (.+) – (.+?)( \(to the same day\))?\.$/,(m,a,b,c)=>`Comparé à ${a} – ${b}${c?' (au même jour)':''}.`],
+[/^vs last (.+)$/,'vs $1 dernier'],[/^vs usual (.+)$/,'vs $1 habituel'],[/^Usual (.+): (.+) DA$/,'$1 habituel : $2 DA'],
+[/^(.+) — no sales recorded \(closed\?\)$/,'$1 — aucune vente (fermé ?)'],
+[/ — last day in the data: it may be incomplete if the POS was copied during the day\.$/,' — dernier jour des données : il peut être incomplet si la caisse a été copiée en cours de journée.'],
+[/^([\d  ,.]+) tickets, ([\d  ,.]+) DA$/,'$1 tickets, $2 DA'],
+[/^([\d  ,.]+) discounted tickets · (\d+)% takeaway$/,'$1 tickets remisés · $2 % à emporter'],
+[/^([\d,.]+)% of gross sales$/,'$1 % des ventes brutes'],
+[/^Revenue: (.+) DA$/,'CA : $1 DA'],[/^Tickets: (.+)$/,'Tickets : $1'],[/^Open days: (.+)$/,'Jours ouverts : $1'],[/^A year earlier: (.+) DA$/,'Un an plus tôt : $1 DA'],
+[/^(.+) DA per open day$/,'$1 DA par jour ouvert'],[/^(.+) tickets per day$/,'$1 tickets par jour'],[/^(.+) DA per day$/,'$1 DA par jour'],
+[/^([\d,.]+)% of revenue$/,'$1 % du CA'],[/^([\d,.]+)% takeaway$/,'$1 % à emporter'],[/^([\d,.]+)% of product sales$/,'$1 % des ventes produits'],
+[/^([\d  ,.]+) tickets$/,'$1 tickets'],[/^(\d+) days$/,'$1 jours'],
+[/^([\d.]+) tickets on an average day$/,'$1 tickets un jour moyen'],[/^([\d.]+) tickets \/ 30 min$/,'$1 tickets / 30 min'],[/^([\d.]+) tickets on average$/,'$1 tickets en moyenne'],
+[/^(.+) DA on average$/,'$1 DA en moyenne'],[/^(\d+) (.+)s in period$/,'$1 × $2 sur la période'],
+[/^(\d+) products\. Click a column to sort\.$/,'$1 produits. Touchez une colonne pour trier.'],
+[/^(\d+) of the (\d+) menu items make 80% of menu sales in this period \(blue line\)\. Menu items bring (.+) DA\.$/,'$1 des $2 articles du menu font 80 % des ventes du menu sur la période (ligne bleue). Le menu rapporte $3 DA.'],
+[/^Price: (.+) DA$/,'Prix : $1 DA'],[/^Sold: (.+)$/,'Vendus : $1'],[/^(.+) sold$/,'$1 vendus'],
+[/^([\d  ,.]+) tickets \(([\d.,]+)%\)$/,'$1 tickets ($2 %)'],[/^(\d+) times$/,'$1 fois'],[/^(\d+) withdrawals$/,'$1 retraits'],
+[/^(.+) DA discounted$/,'$1 DA de remise'],[/^(.+) tickets discounted$/,'$1 tickets remisés'],[/^(\d+) withdrawals, (.+) DA\.$/,'$1 retraits, $2 DA.'],
+[/^(.+) DA, (.+) tickets$/,'$1 DA, $2 tickets']
+];
+function tr(str){
+  if(LANG==='en'||str==null)return str;
+  const lead=str.match(/^\s*/)[0],trail=str.match(/\s*$/)[0],core=str.trim();if(!core)return str;
+  const ar=core.match(/^(.*?)( [▲▼])$/);if(ar)return lead+tr(ar[1])+ar[2]+trail;
+  if(FR[core]!=null)return lead+FR[core]+trail;
+  for(const[re,rep]of PAT){if(rep==null)continue;if(re.test(core))return lead+core.replace(re,rep)+trail;}
+  return str;
+}
+function i18nApply(root=document.body){
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
+  while((n=w.nextNode())){if(n.parentNode&&/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName))continue;if(n.__en==null)n.__en=n.data;const v=LANG==='en'?n.__en:tr(n.__en);if(n.data!==v)n.data=v;}
+  root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(e=>{for(const a of ['placeholder','title','aria-label']){if(!e.hasAttribute(a))continue;const k='__en_'+a;if(e[k]==null)e[k]=e.getAttribute(a);e.setAttribute(a,LANG==='en'?e[k]:tr(e[k]));}});
+  document.documentElement.lang=LANG;document.querySelectorAll('.langbtn').forEach(b=>b.textContent=LANG==='fr'?'EN':'FR');
+}
+function setArrays(){MON.splice(0,12,...MONS[LANG]);DOW.splice(0,7,...DOWS[LANG]);DOWL.splice(0,7,...DOWLS[LANG]);}
+function toggleLang(){LANG=LANG==='fr'?'en':'fr';try{localStorage.setItem('sp_lang',LANG);}catch(e){}setArrays();document.querySelectorAll('#from option,#to option').forEach(o=>o.textContent=ymLabel(o.value));if(D)render();i18nApply();}
+
 const el=(tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==='class')e.className=v;else e.setAttribute(k,v);}for(const k of kids)e.append(k instanceof Node?k:document.createTextNode(k));return e;};
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
@@ -223,17 +308,18 @@ async function unlock(pw,remember){
 async function tryRemembered(){
   let st;try{st=JSON.parse(localStorage.getItem(KEYSTORE)||'null');}catch(e){}
   if(!st)return;
-  $('#err').textContent='Opening…';
+  $('#err').textContent=tr('Opening…');
   try{const box=await getBox();if(box.salt!==st.salt)throw 0;start(await openBox(box,b64(st.k)));}
-  catch(e){$('#err').textContent='Data was updated: enter the password again.';try{localStorage.removeItem(KEYSTORE);}catch(x){}}
+  catch(e){$('#err').textContent=tr('Data was updated: enter the password again.');try{localStorage.removeItem(KEYSTORE);}catch(x){}}
 }
+setArrays();document.querySelectorAll('.langbtn').forEach(b=>b.addEventListener('click',toggleLang));i18nApply();
 tryRemembered();
-$('#lf').addEventListener('submit',async e=>{e.preventDefault();$('#err').textContent='Unlocking…';
-  try{const D=await unlock($('#pw').value,$('#rem').checked);$('#pw').value='';$('#err').textContent='';start(D);}catch(x){$('#err').textContent='Wrong password (or the data file could not load).';}});
+$('#lf').addEventListener('submit',async e=>{e.preventDefault();$('#err').textContent=tr('Unlocking…');
+  try{const D=await unlock($('#pw').value,$('#rem').checked);$('#pw').value='';$('#err').textContent='';start(D);}catch(x){$('#err').textContent=tr('Wrong password (or the data file could not load).');}});
 
 // ---------- charts ----------
 function tipOn(box){let t=box.querySelector('.tip');if(!t){t=el('div',{class:'tip hidden'});box.append(t);}return t;}
-function showTip(box,t,ev,lines){t.replaceChildren(...lines.map((l,i)=>{const d=el('div',{},l);if(!i)d.style.fontWeight='600';return d;}));t.classList.remove('hidden');
+function showTip(box,t,ev,lines){t.replaceChildren(...lines.filter(l=>l!=='').map((l,i)=>{const d=el('div',{},tr(l));if(!i)d.style.fontWeight='600';return d;}));t.classList.remove('hidden');
   const b=box.getBoundingClientRect();let x=ev.clientX-b.left+12;if(x+t.offsetWidth>b.width)x=Math.max(0,ev.clientX-b.left-t.offsetWidth-12);t.style.left=x+'px';t.style.top=(ev.clientY-b.top-10)+'px';}
 const NS='http://www.w3.org/2000/svg';
 const sv=(tag,a={})=>{const e=document.createElementNS(NS,tag);for(const[k,v]of Object.entries(a))e.setAttribute(k,v);return e;};
@@ -338,6 +424,7 @@ function render(){
   $('#cmpnote').textContent=prev.days?`Compared with ${ymLabel(pf)} – ${ymLabel(pt)}${cut?' (to the same day)':''}.`:'';
   $('#pbar').classList.toggle('hidden',state.tab==='day');
   ({day,ov,time,prod,menu,price,cash})[state.tab](f,t,cur,prev,pf,pt);
+  i18nApply();
 }
 function ov(f,t,cur,prev){
   const c=prev.days?chg:()=>null;
@@ -374,7 +461,6 @@ const slotLbl=s=>String(Math.floor(s/2)).padStart(2,'0')+':'+(s%2?'30':'00');
 const slotRange=s=>slotLbl(s)+'–'+slotLbl((s+1)%48);
 const addDays=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
 const dowOf=d=>(new Date(d+'T12:00:00Z').getUTCDay()+6)%7;
-const DOWL=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 function dayTotals(d){const r=D.daily.find(x=>x[0]===d);return r?{r:r[1],n:r[2],dc:r[3],dn:r[4],tk:r[5]}:null;}
 function daySlots(d){const k=dIdx[d],S=Array.from({length:48},()=>({r:0,n:0}));if(k==null)return S;for(const x of D.dslot)if(x[0]===k){S[x[1]].r+=x[2];S[x[1]].n+=x[3];}return S;}
 function day(){
