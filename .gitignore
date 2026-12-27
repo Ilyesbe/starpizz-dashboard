@@ -1,0 +1,5 @@
+# never publish loose text files or secrets
+*.txt
+*key*
+!ocr/**
+secrets/
