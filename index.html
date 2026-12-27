@@ -354,7 +354,8 @@ const FR={
 'lines read':'lignes lues','checked':'vérifiées','to check (orange)':'à vérifier (orange)','supplier balance adds up':'le solde du fournisseur est cohérent',
 'No lines found: enter the total, the photo is kept.':'Aucune ligne trouvée : entrez le total, la photo est gardée.','blurry photo: take it flat, close and in good light':'photo floue : à plat, de près, bonne lumière',
 'waiting to be sent (no internet). They will be sent automatically.':'en attente d’envoi (pas d’internet). Envoi automatique dès que possible.','versement on the invoice':'versement sur la facture','Preparing the photo…':'Préparation de la photo…',
-'versement':'versement','numbers unreadable: type them':'chiffres illisibles : tapez-les','This does not look like a supplier invoice (or the photo is too blurry). Enter supplier and total by hand: the photo is kept.':'Ce n’est pas une facture fournisseur (ou la photo est trop floue). Entrez fournisseur et total à la main : la photo est gardée.','old balance printed on the invoice':'ancien solde imprimé sur la facture','not counted twice':'non compté deux fois','your balance matches the supplier':'votre solde correspond au fournisseur','supplier says you owe':'le fournisseur dit','the dashboard says':'le tableau dit',
+'versement':'versement','Use the lines total':'Utiliser le total des lignes','the gap of':'l’écart de','is an old balance':'est un ancien solde','old balance on invoice':'ancien solde sur la facture','AI is reading the invoice… (a few seconds)':'L’IA lit la facture… (quelques secondes)','AI not available, using the offline reader…':'IA indisponible, lecture hors ligne…','AI':'IA',
+'price changed':'prix changé','before':'avant','new item (kept as printed)':'nouvel article (gardé tel qu’imprimé)','lines = invoice total':'lignes = total de la facture','lines do not add up to the total':'les lignes ne font pas le total','numbers unreadable: type them':'chiffres illisibles : tapez-les','This does not look like a supplier invoice (or the photo is too blurry). Enter supplier and total by hand: the photo is kept.':'Ce n’est pas une facture fournisseur (ou la photo est trop floue). Entrez fournisseur et total à la main : la photo est gardée.','old balance printed on the invoice':'ancien solde imprimé sur la facture','not counted twice':'non compté deux fois','your balance matches the supplier':'votre solde correspond au fournisseur','supplier says you owe':'le fournisseur dit','the dashboard says':'le tableau dit',
 'No internet: kept on this phone, it will be sent automatically.':'Pas d’internet : gardé sur ce téléphone, envoi automatique dès que possible.','Cleaning & hygiene':'Nettoyage & hygiène','Show every item from the menu (also those not bought yet)':'Afficher tous les articles du menu (aussi ceux pas encore achetés)','Frying oil':'Huile de friture','Sauces & spices':'Sauces & épices','Payment':'Versement',
 'Invoice / expense':'Facture / dépense','Payment to a supplier (versement)':'Versement à un fournisseur','Supplier (e.g. butcher)':'Fournisseur (ex. boucher)','Total to pay (DA)':'Net à payer (DA)',
 'Invoice lines (optional, to follow prices): item, quantity, price per unit.':'Lignes de la facture (facultatif, pour suivre les prix) : article, quantité, prix unitaire.','+ Add a line':'+ Ajouter une ligne',
@@ -818,8 +819,65 @@ async function ocrWorker(onp){
 }
 function rotCanvas(img,rot,max){const k=Math.min(1,max/Math.max(img.width,img.height));const w=Math.round(img.width*k),h=Math.round(img.height*k);const c=document.createElement('canvas');const sw=rot%180!==0;c.width=sw?h:w;c.height=sw?w:h;const g=c.getContext('2d');g.translate(c.width/2,c.height/2);g.rotate(rot*Math.PI/180);g.drawImage(img,-w/2,-h/2,w,h);return c;}
 function scanMsg(t,cls){const m=$('#scan-msg');m.className='muted'+(cls?' '+cls:'');m.textContent=t;}
+// ---------- AI reading (Gemini, key only inside the encrypted data) ----------
+const AIM='sp_ai_models';
+const AIPREF=['gemini-3.5-flash-lite','gemini-flash-lite-latest','gemini-3-flash-preview','gemini-3.5-flash','gemini-flash-latest'];
+async function aiModels(key){
+  try{const c=JSON.parse(localStorage.getItem(AIM)||'null');if(c&&c.v===2&&Date.now()-c.t<7*864e5&&c.m.length)return c.m;}catch(e){}
+  let avail=[];try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':key}});if(r.ok)avail=((await r.json()).models||[]).map(m=>m.name.replace(/^models\//,''));}catch(e){}
+  // tested on our invoices: Flash-Lite 3.5 is fast and exact; bigger models are often overloaded on the free tier
+  let m=AIPREF.filter(x=>!avail.length||avail.includes(x));
+  if(!m.length)m=avail.filter(n=>/flash-lite/i.test(n)&&!/image|tts|audio/i.test(n)).slice(0,3);
+  try{localStorage.setItem(AIM,JSON.stringify({v:2,t:Date.now(),m}));}catch(e){}return m;
+}
+async function aiRead(file){
+  const key=D.ai.key;const b64=await shrinkPhoto(file);
+  const items=knownItems(),sups=[...new Set(EX.list.map(x=>(x.supplier||'').trim()).filter(Boolean))];
+  const prompt=`You read a supplier invoice or delivery note (bon de livraison) photographed in a restaurant in Algeria (amounts in DA, French). The photo may be rotated, curved or blurry.
+The CUSTOMER is the restaurant itself (STARPIZZ / Star Pizza / Pizzeria Star Pizza, Choupot Houari): never return it as the supplier. The supplier is the company that issued the document (header, logo or stamp).
+Return ONLY JSON with this shape:
+{"is_invoice":true,"supplier":"name printed or stamped, else null","date":"YYYY-MM-DD or null","payment":"cash|credit|null (Espèce=cash, À terme=credit)",
+ "lines":[{"name":"product as printed","item":"closest name from KNOWN ITEMS if it is the same product, else null","qty":0,"unit":"kg|L|piece|pack|box","unit_price":0,"amount":0}],
+ "total":0,"previous_balance":null,"payment_made":null,"new_balance":null}
+Rules: numbers as plain numbers (1 300,50 -> 1300.5). qty is the Quantité column (weights like 1,955 or 1.155 = 1.155 kg, keep all 3 decimals; never swap quantity and price). unit_price = Prix unitaire, amount = Montant.
+Do NOT put old balances ("ancien solde", "reste à payer", "solde précédent") in lines: put them in previous_balance. payment_made = Versement. new_balance = Reste à payer / Nouveau solde.
+total = Net à payer / Montant total of THIS invoice. If a number is unreadable use null, never guess. If it is not a supplier invoice (e.g. a cash register Z report), set is_invoice false.
+KNOWN ITEMS: ${items.join(' | ')}
+KNOWN SUPPLIERS: ${sups.join(' | ')||'none yet'}`;
+  const body={contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:b64}}]}],generationConfig:{temperature:0,responseMimeType:'application/json'}};
+  let last;
+  for(const model of await aiModels(key)){
+    try{const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),25000);
+      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'x-goog-api-key':key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:ctl.signal});clearTimeout(to);
+      if(!r.ok){last=new Error('AI '+r.status);if(r.status===404)localStorage.removeItem(AIM);continue;}
+      const j=await r.json();const t=(j.candidates||[])[0]?.content?.parts?.map(p=>p.text||'').join('')||'';
+      const o=JSON.parse(t.replace(/^```(json)?|```$/g,'').trim());o._model=model;return o;
+    }catch(e){last=e;}
+  }
+  throw last||new Error('AI');
+}
+const num=v=>{if(v==null||v==='')return null;if(typeof v==='number')return v;let t=String(v).replace(/[\s\u00a0\u202f]/g,'');if(/\d\.\d{3},\d/.test(t))t=t.replace(/\./g,'');t=t.replace(',','.');const n=parseFloat(t);return isNaN(n)?null:n;};
+function aiToParse(o){
+  const close=(a,b)=>Math.abs(a-b)<=Math.max(1.5,Math.abs(b)*0.012);
+  const lines=(o.lines||[]).map(l=>{const q=num(l.qty),p=num(l.unit_price),a=num(l.amount);let qty=q||0,price=p||0;
+    if(!price&&a&&qty)price=a/qty;if(!qty&&a&&price)qty=a/price;
+    return {name:String(l.name||l.item||'').trim(),item:l.item||null,qty,price,total:a??qty*price,unit:UNITS.includes(l.unit)?l.unit:null,ok:!!(q&&p&&a&&close(q*p,a)),ai:true};}).filter(l=>l.name);
+  // an old balance printed as a line is not a purchase
+  let carried=0;for(let i=lines.length-1;i>=0;i--){if(/reste|solde|ancien|report|cr[eé]dit ant/i.test(lines[i].name)){carried+=lines[i].total||0;lines.splice(i,1);}}
+  const tot={net:num(o.total),old:num(o.previous_balance),pay:num(o.payment_made),rest:num(o.new_balance)};Object.keys(tot).forEach(k=>{if(tot[k]==null||isNaN(tot[k]))delete tot[k];});
+  const res={lines,tot,date:o.date&&/^\d{4}-\d\d-\d\d$/.test(o.date)?o.date:null,pay:o.payment==='credit'?'credit':o.payment==='cash'?'cash':null,supplier:o.supplier||null,ai:true,notInvoice:o.is_invoice===false,model:o._model};
+  const sum=lines.reduce((a,l)=>a+(l.total||0),0);res.sum=sum;if(tot.net!=null)res.sumOk=close(sum,tot.net);
+  if(carried>0&&tot.net!=null&&close(sum+carried,tot.net)){res.carried=carried;res.sumOk=true;}
+  if(tot.net!=null&&tot.old!=null&&tot.pay!=null&&tot.rest!=null)res.balanceOk=close(tot.old+tot.net-tot.pay,tot.rest);
+  return res;
+}
 async function scanFile(file,forceRot){
-  const st=$('#scan-box');st.classList.remove('hidden');
+  const st=$('#scan-box');st.classList.remove('hidden');$('#scan-thumb').src=URL.createObjectURL(file);
+  if(D.ai&&D.ai.key&&navigator.onLine!==false&&forceRot==null){
+    try{scanMsg('🤖 '+tr('AI is reading the invoice… (a few seconds)'));const t0=Date.now();
+      const o=await aiRead(file);SCAN={file,rot:0,text:JSON.stringify(o),conf:99,ai:true,p:aiToParse(o),sec:((Date.now()-t0)/1000).toFixed(1)};scanFill(SCAN);return;}
+    catch(e){scanMsg(tr('AI not available, using the offline reader…')+' ('+(e.message||e)+')');}
+  }
   try{
     scanMsg(tr('Preparing the reader… (first time: about 5 MB, then it is saved on the phone)'));
     const w=await ocrWorker((s,p)=>{if(/load|init/i.test(s))scanMsg(tr('Loading the reader')+` ${Math.round(p*100)}%`);});
@@ -839,7 +897,11 @@ function knownItems(){return [...new Set([...Object.keys(ITEMS),...EX.list.flatM
 function scanFill(S){
   const p=S.p;document.querySelector('input[name=exk][value=buy]').checked=true;exKindSet();
   // supplier
-  const sup=OCRP.matchSupplier(S.text,LEARN.fp);if(sup){const name=(EX.list.find(x=>supKey(x)===sup)||{}).supplier||sup;exPickSupplier(name,true);}
+  let sup=S.ai?null:OCRP.matchSupplier(S.text,LEARN.fp);
+  if(S.ai&&p.supplier){const a=p.supplier.trim().toLowerCase();const known=[...new Set(EX.list.map(x=>(x.supplier||'').trim()).filter(Boolean))];
+    const hit=known.find(k=>k.toLowerCase()===a)||known.find(k=>a.includes(k.toLowerCase())||k.toLowerCase().includes(a));sup=(hit||p.supplier.trim()).toLowerCase();if(!hit){exPickSupplier(p.supplier.trim(),true);sup=null;}}
+  if(S.ai&&!sup&&!p.supplier)sup=OCRP.matchSupplier(S.text,LEARN.fp);
+  if(sup){const name=(EX.list.find(x=>supKey(x)===sup)||{}).supplier||sup;exPickSupplier(name,true);}
   // date (only if plausible: within the last 60 days)
   const now0=new Date();$('#ex-date').value=new Date(now0.getTime()-now0.getTimezoneOffset()*60000).toISOString().slice(0,10);
   if(p.date){const d=new Date(p.date),now=new Date();if(d<=now&&now-d<60*864e5)$('#ex-date').value=p.date;}
@@ -848,20 +910,20 @@ function scanFill(S){
   // lines
   $('#ex-lines').replaceChildren();const names=knownItems();let nOk=0,nWarn=0,nJunk=0;
   const allOk=p.sumOk;
-  const junk=(l,m)=>{if(l.ok||m||allOk)return false;const n=l.name||'';const w4=(n.match(/[A-Za-zÀ-ÿ]{4,}/g)||[]).length,w3=(n.match(/[A-Za-zÀ-ÿ]{3,}/g)||[]).length;const bad=(n.match(/[^A-Za-zÀ-ÿ0-9 .,'\/()-]/g)||[]).length;
+  const junk=(l,m)=>{if(l.ai||l.ok||m||allOk)return false;const n=l.name||'';const w4=(n.match(/[A-Za-zÀ-ÿ]{4,}/g)||[]).length,w3=(n.match(/[A-Za-zÀ-ÿ]{3,}/g)||[]).length;const bad=(n.match(/[^A-Za-zÀ-ÿ0-9 .,'\/()-]/g)||[]).length;
     return w3<1||bad/Math.max(1,n.length)>0.08||n.length>40||(w4<2&&!(l.qty>0&&l.price>0));};
-  const kept=p.lines.map(l=>({l,m:OCRP.matchItem(l.name,names,LEARN.alias)})).filter(x=>{if(junk(x.l,x.m)){nJunk++;return false;}return true;});
+  const kept=p.lines.map(l=>({l,m:(l.item&&names.includes(l.item))?{item:l.item,score:1}:(LEARN.alias[OCRP.norm(l.name)]?{item:LEARN.alias[OCRP.norm(l.name)],score:1}:OCRP.matchItem(l.name,names,LEARN.alias))})).filter(x=>{if(junk(x.l,x.m)){nJunk++;return false;}return true;});
   const good=kept.filter(x=>x.l.ok||x.m).length;
-  const notInvoice=(kept.length===0&&nJunk>=4)||(nJunk>kept.length*2&&nJunk>=6)||(S.conf<50&&good===0&&kept.length>=3);
+  const notInvoice=p.notInvoice||(kept.length===0&&nJunk>=4)||(nJunk>kept.length*2&&nJunk>=6)||(S.conf<50&&good===0&&kept.length>=3);
   if(notInvoice){kept.length=0;}
   kept.forEach(({l,m})=>{const item=m?m.item:l.name;
     const lp=m?lastPrice(m.item):null;let price=l.price,qty=l.qty,note='';let ok=l.ok||allOk;
     if(lp&&lp.p>0&&price&&Math.abs(price-lp.p)/lp.p<=0.01&&m)ok=true;
-    if(lp&&lp.p>0){if(!price){price=r2(lp.p);note=tr('usual price');ok=false;}else if(Math.abs(price-lp.p)/lp.p>0.35){note=`${tr('read')} ${fmt(price)}, ${tr('usual')} ${fmt(lp.p)}`;price=r2(lp.p);ok=false;}}
-    if(!m){ok=false;note=note||tr('unknown item: choose it once, it will be learned');}
-    if(!ok&&!allOk&&qty&&price&&!(lp&&price===r2(lp.p))&&(qty>200||(price<qty&&price<60)||(qty>100&&(ITEMS[item]||[])[1]!=='Chicken')||(((ITEMS[item]||[])[0]==='kg')&&price<150&&!['Vegetables','Bread & dough'].includes((ITEMS[item]||[])[1])))){qty=0;if(!lp)price=0;note=tr('numbers unreadable: type them');}
+    if(lp&&lp.p>0){if(!price){price=r2(lp.p);note=tr('usual price');ok=false;}else if(Math.abs(price-lp.p)/lp.p>0.35){if(l.ai){note=`${tr('price changed')}: ${tr('before')} ${fmt(lp.p)}`;}else{note=`${tr('read')} ${fmt(price)}, ${tr('usual')} ${fmt(lp.p)}`;price=r2(lp.p);}ok=false;}}
+    if(!m){if(!l.ai)ok=false;note=note||(l.ai?tr('new item (kept as printed)'):tr('unknown item: choose it once, it will be learned'));}
+    if(!l.ai&&!ok&&!allOk&&qty&&price&&!(lp&&price===r2(lp.p))&&(qty>200||(price<qty&&price<60)||(qty>100&&(ITEMS[item]||[])[1]!=='Chicken')||(((ITEMS[item]||[])[0]==='kg')&&price<150&&!['Vegetables','Bread & dough'].includes((ITEMS[item]||[])[1])))){qty=0;if(!lp)price=0;note=tr('numbers unreadable: type them');}
     if(!qty)ok=false;
-    const row=exLineRow({item,qty:qty||'',unit:(lp&&lp.u)||(ITEMS[item]||[])[0]||'kg',price:price||''});
+    const row=exLineRow({item,qty:qty||'',unit:l.unit||(lp&&lp.u)||(ITEMS[item]||[])[0]||'kg',price:price?r2(price):''});
     row.dataset.ocr=OCRP.norm(l.name);row.classList.add(ok?'l-ok':'l-warn');if(note)row.querySelector('span.muted').title=note;
     if(note)row.append(el('div',{class:'muted lnote'},'⚠ '+note));ok?nOk++:nWarn++;});
   // category = where most of the money goes
@@ -870,10 +932,16 @@ function scanFill(S){
   const a=$('#ex-amt');if(notInvoice){a.value='';a.dataset.auto='';}else if(p.carried){a.value=r2(p.sum);a.dataset.auto='';}else if(p.tot.net>0){a.value=r2(p.tot.net);a.dataset.auto='';}else exSum();
   exSum();
   const vb=$('#ex-vers');if(p.tot.pay>0){vb.classList.remove('hidden');$('#ex-vers-amt').textContent=fmt(p.tot.pay);$('#ex-vers-cb').checked=true;$('#ex-vers-cb').dataset.v=p.tot.pay;}else{vb.classList.add('hidden');$('#ex-vers-cb').checked=false;}
-  const parts=[`${kept.length} ${tr('lines read')}`,`${nOk} ${tr('checked')}`];if(nWarn)parts.push(`${nWarn} ${tr('to check (orange)')}`);
+  const parts=[(S.ai?'🤖 '+tr('AI')+` (${S.sec}s) · `:'')+`${kept.length} ${tr('lines read')}`,`${nOk} ${tr('checked')}`];if(nWarn)parts.push(`${nWarn} ${tr('to check (orange)')}`);
   let bal='';if(p.balanceOk)bal=' · ✓ '+tr('supplier balance adds up');if(p.carried)bal+=` · ${tr('old balance printed on the invoice')} (${fmt(p.carried)} DA) ${tr('not counted twice')}`;if(p.tot.rest!=null)SCAN.rest=p.tot.rest;
   if(notInvoice){scanMsg(tr('This does not look like a supplier invoice (or the photo is too blurry). Enter supplier and total by hand: the photo is kept.'),'down');}
-  else scanMsg((kept.length?parts.join(' · '):tr('No lines found: enter the total, the photo is kept.'))+bal+(S.conf<45?' · '+tr('blurry photo: take it flat, close and in good light'):''),p.lines.length&&!nWarn?'up':'');
+  else scanMsg((kept.length?parts.join(' · '):tr('No lines found: enter the total, the photo is kept.'))+bal+(p.sumOk?' · ✓ '+tr('lines = invoice total'):(p.tot.net&&kept.length?' · ⚠ '+tr('lines do not add up to the total'):''))+(S.conf<45?' · '+tr('blurry photo: take it flat, close and in good light'):''),p.lines.length&&!nWarn?'up':'');
+  // gap between lines and printed total: let the user choose in one tap
+  document.querySelectorAll('#scan-box .gapbtn').forEach(b=>b.remove());
+  if(!notInvoice&&kept.length&&p.tot.net>0&&!p.sumOk){const sum=exReadLines().reduce((a,l)=>a+l.qty*l.price,0),gap=p.tot.net-sum;
+    if(sum>0&&gap>1){const b=el('button',{type:'button',class:'gapbtn',style:'margin-top:6px'},`${tr('Use the lines total')} (${fmt(sum)} DA): ${tr('the gap of')} ${fmt(gap)} DA ${tr('is an old balance')}`);
+      b.onclick=()=>{$('#ex-amt').value=r2(sum);$('#ex-amt').dataset.auto='';exSum();b.remove();$('#ex-note').value=($('#ex-note').value+` ${tr('old balance on invoice')}: ${fmt(gap)} DA`).trim();};
+      $('#scan-msg').after(b);}}
   // photo is attached to the entry
   try{const dt=new DataTransfer();dt.items.add(S.file);$('#ex-photo').files=dt.files;}catch(e){}$('#ex-photo-l').textContent='Photo ready ✓';i18nApply($('#ex-photo-l').parentNode);
   i18nApply($('#ex-form'));
