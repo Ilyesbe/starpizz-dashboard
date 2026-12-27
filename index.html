@@ -56,17 +56,30 @@ tr.cut td{border-bottom:2px solid var(--c1)}
     <h1>STARPIZZ sales dashboard</h1>
     <p class="muted" id="sub"></p>
   </header>
-  <div class="bar">
+  <div class="bar" id="pbar">
     <label>From <select id="from"></select></label>
     <label>To <select id="to"></select></label>
     <button data-q="ytd">This year</button><button data-q="12m">Last 12 months</button><button data-q="all">All</button>
     <span class="muted" id="cmpnote"></span>
   </div>
   <nav class="tabs" id="tabs">
-    <button data-t="ov" aria-selected="true">Overview</button><button data-t="time">Hours &amp; days</button><button data-t="prod">Products</button><button data-t="menu">Menu</button><button data-t="price">Prices</button><button data-t="cash">Discounts &amp; cash</button>
+    <button data-t="day" aria-selected="true">Day</button><button data-t="ov" aria-selected="false">Overview</button><button data-t="time">Rush hours</button><button data-t="prod">Products</button><button data-t="menu">Menu</button><button data-t="price">Prices</button><button data-t="cash">Discounts &amp; cash</button>
   </nav>
 
-  <section id="t-ov">
+  <section id="t-day">
+    <div class="bar">
+      <button id="dprev" aria-label="Previous day">◀</button><input type="date" id="dpick"><button id="dnext" aria-label="Next day">▶</button>
+      <button id="dlast">Last day</button><span class="muted" id="dnote"></span>
+    </div>
+    <div class="tiles" id="dkpis"></div>
+    <div class="grid">
+      <div class="card"><h3>Sales by hour that day</h3><p class="muted">Blue = this day. Grey = average of the same weekday over the 4 weeks before.</p><div class="chart" id="c-dhour"></div></div>
+      <div class="card"><h3>Last 30 days</h3><p class="muted">Click a bar to open that day.</p><div class="chart" id="c-d30"></div></div>
+    </div>
+    <div class="card" style="margin-top:12px"><h3>What sold that day</h3><div class="tw" style="max-height:420px"><table id="tbl-dprod"></table></div></div>
+  </section>
+
+  <section id="t-ov" class="hidden">
     <div class="tiles" id="kpis"></div>
     <div class="grid">
       <div class="card"><h3>Revenue by month</h3><p class="muted">Grey bar = same month one year earlier.</p><div class="chart" id="c-month"></div></div>
@@ -76,6 +89,12 @@ tr.cut td{border-bottom:2px solid var(--c1)}
   </section>
 
   <section id="t-time" class="hidden">
+    <div class="tiles" id="rkpis"></div>
+    <div class="card" style="margin-bottom:12px"><h3>When it gets busy: average tickets per 30 minutes</h3>
+      <p class="muted">For the period chosen above. Darker = busier. Use it to plan staff and prep.</p>
+      <div class="bar" style="margin:4px 0"><label><input type="radio" name="hm" value="n" checked> Tickets</label><label><input type="radio" name="hm" value="r"> Revenue</label></div>
+      <div class="chart" id="c-heat" style="min-height:260px"></div></div>
+    <div class="card" style="margin-bottom:12px"><h3>Busiest 30-minute slots</h3><div class="tw" style="max-height:330px"><table id="tbl-rush"></table></div></div>
     <div class="grid">
       <div class="card"><h3>Share of revenue by hour</h3><div class="chart" id="c-hour"></div></div>
       <div class="card"><h3>Takeaway share by hour</h3><p class="muted">Takeaway was recorded from 2024.</p><div class="chart" id="c-take"></div></div>
@@ -155,7 +174,7 @@ const NS='http://www.w3.org/2000/svg';
 const sv=(tag,a={})=>{const e=document.createElementNS(NS,tag);for(const[k,v]of Object.entries(a))e.setAttribute(k,v);return e;};
 function textW(svg,s){const t=sv('text');t.textContent=s;svg.append(t);const w=t.getComputedTextLength();t.remove();return w;}
 // bars: items [{label, v, v2?, tip:[...]}]
-function bars(box,items,{h=220,valFmt=fK,color=css('--c1'),showVals=true,label=i=>i.label}={}){
+function bars(box,items,{h=220,valFmt=fK,color=css('--c1'),showVals=true,label=i=>i.label,onClick=null}={}){
   box.replaceChildren();if(!items.length){box.append(el('p',{class:'muted'},'No data for this period.'));return;}
   const W=box.clientWidth||320,svg=sv('svg',{height:h,viewBox:`0 0 ${W} ${h}`,role:'img'});box.append(svg);
   const top=16,bot=20,ih=h-top-bot,max=Math.max(...items.map(i=>Math.max(i.v,i.v2||0)))||1;
@@ -171,7 +190,7 @@ function bars(box,items,{h=220,valFmt=fK,color=css('--c1'),showVals=true,label=i
     if(showVals&&!has2&&bw>=vw+2){const tx=sv('text',{x:x+bw/2,y:y(it.v)-4,'text-anchor':'middle',class:'vl'});tx.textContent=valFmt(it.v);svg.append(tx);}
     if(k%every===0){const tx=sv('text',{x:k*step+step/2,y:h-5,'text-anchor':'middle'});tx.textContent=label(it);svg.append(tx);}
     const hit=sv('rect',{x:k*step,y:0,width:step,height:h,fill:'transparent'});
-    hit.addEventListener('pointermove',ev=>showTip(box,t,ev,it.tip));hit.addEventListener('pointerleave',()=>t.classList.add('hidden'));svg.append(hit);
+    hit.addEventListener('pointermove',ev=>showTip(box,t,ev,it.tip));hit.addEventListener('pointerleave',()=>t.classList.add('hidden'));if(onClick){hit.style.cursor='pointer';hit.addEventListener('click',()=>onClick(it));}svg.append(hit);
   });
 }
 function hbars(box,items,{valFmt=fK}={}){
@@ -209,7 +228,7 @@ function table(tb,cols,rows,{sortable=true,cutAt=-1}={}){
 }
 
 // ---------- app ----------
-let D,P,months,state={from:null,to:null,tab:'ov'};
+let dIdx,D,P,months,state={from:null,to:null,tab:'day',day:null};
 function start(data){
   D=data;$('#login').classList.add('hidden');$('#app').classList.remove('hidden');
   P=D.products.map(([name,cat])=>({name,cat}));
@@ -227,6 +246,13 @@ function start(data){
   $('#secf').append(...[...new Set(D.menu.map(m=>m[0]))].map(s=>new Option(s,s)));
   const pp=$('#pp');const tot={};D.pmonth.forEach(r=>tot[r[1]]=(tot[r[1]]||0)+r[3]);
   pp.append(...P.map((p,k)=>({p,k,r:tot[k]||0})).sort((a,b)=>b.r-a.r).map(o=>new Option(o.p.name,o.k)));
+  state.day=D.last_day;const dp=$('#dpick');dp.min=D.days[0];dp.max=D.last_day;dp.value=state.day;
+  const setDay=d=>{state.day=d;dp.value=d;render();};
+  dp.onchange=()=>{if(dp.value)setDay(dp.value);};
+  const stepDay=n=>{let k=D.days.indexOf(state.day);if(k<0){k=D.days.findIndex(x=>x>state.day);if(n<0)k--;}else k+=n;k=Math.max(0,Math.min(D.days.length-1,k));setDay(D.days[k]);};
+  $('#dprev').onclick=()=>stepDay(-1);$('#dnext').onclick=()=>stepDay(1);$('#dlast').onclick=()=>setDay(D.last_day);window.__setDay=setDay;
+  document.querySelectorAll('input[name=hm]').forEach(r=>r.addEventListener('change',render));
+  dIdx={};D.days.forEach((d,k)=>dIdx[d]=k);
   for(const [id,ev] of [['#q','input'],['#catf','change'],['#secf','change'],['#pp','change'],['#wq','input']])$(id).addEventListener(ev,render);
   let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(render,150);});
   render();
@@ -243,7 +269,8 @@ function render(){
   const lastMonth=D.last_day.slice(0,7),cut=(t===lastMonth)?D.last_day.slice(5):null;
   const cur=sumDays(f,t),prev=sumDays(pf,pt,cut);
   $('#cmpnote').textContent=prev.days?`Compared with ${ymLabel(pf)} – ${ymLabel(pt)}${cut?' (to the same day)':''}.`:'';
-  ({ov,time,prod,menu,price,cash})[state.tab](f,t,cur,prev,pf,pt);
+  $('#pbar').classList.toggle('hidden',state.tab==='day');
+  ({day,ov,time,prod,menu,price,cash})[state.tab](f,t,cur,prev,pf,pt);
 }
 function ov(f,t,cur,prev){
   const c=prev.days?chg:()=>null;
@@ -263,6 +290,7 @@ function ov(f,t,cur,prev){
   table($('#t-years'),[{h:'Year',get:r=>r.y},{h:'Revenue (DA)',n:1,get:r=>r.r,f:fmt},{h:'Tickets',n:1,get:r=>r.n,f:fmt},{h:'Open days',n:1,get:r=>r.days},{h:'Avg ticket',n:1,get:r=>r.r/r.n,f:fmt},{h:'Per open day',n:1,get:r=>r.r/r.days,f:fmt},{h:'Discounts',n:1,get:r=>r.dc,f:fmt},{h:'Takeaway',n:1,get:r=>100*r.tk/r.n,f:v=>Math.round(v)+'%'}],yr,{sortable:false});
 }
 function time(f,t,cur){
+  rush(f,t);
   const H=Array.from({length:24},()=>({r:0,n:0,tk:0}));D.hour.forEach(([ym,h,r,n,tk])=>{if(inR(ym,f,t)){H[h].r+=r;H[h].n+=n;H[h].tk+=tk;}});
   const order=[...Array(24).keys()].map(k=>(k+6)%24).filter(h=>H[h].n>0);
   bars($('#c-hour'),order.map(h=>({label:h+'h',v:100*H[h].r/cur.r,tip:[h+'h – '+(h+1)+'h',`${(100*H[h].r/cur.r).toFixed(1)}% of revenue`,`${fmt(H[h].r)} DA`,`${fmt(H[h].n)} tickets`]})),{valFmt:v=>Math.round(v)+'%'});
@@ -273,6 +301,79 @@ function time(f,t,cur){
   bars($('#c-dow'),W.map((w,k)=>({label:DOW[k],v:w.r/(w.days||1),color:(w.r/(w.days||1))===best?css('--c1'):css('--soft'),tip:[DOW[k],`${fmt(w.r/(w.days||1))} DA per day`,`${w.days} days`]})));
   const s=days.slice().sort((a,b)=>b[1]-a[1]),pick=[...s.slice(0,10).map(d=>({d,k:'Best'})),...s.slice(-5).reverse().map(d=>({d,k:'Lowest'}))];
   table($('#t-days'),[{h:'',get:r=>r.k},{h:'Date',get:r=>r.d[0]},{h:'Day',get:r=>DOW[(new Date(r.d[0]+'T12:00:00Z').getUTCDay()+6)%7]},{h:'Revenue',n:1,get:r=>r.d[1],f:fmt},{h:'Tickets',n:1,get:r=>r.d[2],f:fmt}],pick,{sortable:false});
+}
+
+const slotLbl=s=>String(Math.floor(s/2)).padStart(2,'0')+':'+(s%2?'30':'00');
+const slotRange=s=>slotLbl(s)+'–'+slotLbl((s+1)%48);
+const addDays=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
+const dowOf=d=>(new Date(d+'T12:00:00Z').getUTCDay()+6)%7;
+const DOWL=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+function dayTotals(d){const r=D.daily.find(x=>x[0]===d);return r?{r:r[1],n:r[2],dc:r[3],dn:r[4],tk:r[5]}:null;}
+function daySlots(d){const k=dIdx[d],S=Array.from({length:48},()=>({r:0,n:0}));if(k==null)return S;for(const x of D.dslot)if(x[0]===k){S[x[1]].r+=x[2];S[x[1]].n+=x[3];}return S;}
+function day(){
+  const d=state.day,T=dayTotals(d),w=dowOf(d);
+  const refs=[1,2,3,4].map(k=>addDays(d,-7*k)).filter(x=>dayTotals(x));
+  const lw=dayTotals(addDays(d,-7));
+  $('#dnote').textContent=DOWL[w]+' '+d+(T?'':' — no sales recorded (closed?)')+(d===D.last_day?' — last day in the data: it may be incomplete if the POS was copied during the day.':'');
+  if(!T){$('#dkpis').replaceChildren();$('#c-dhour').replaceChildren(el('p',{class:'muted'},'No sales on this day.'));$('#tbl-dprod').replaceChildren();}
+  else{
+    const avgR=refs.length?refs.reduce((s,x)=>s+dayTotals(x).r,0)/refs.length:null;
+    const S=daySlots(d);let rs=0;S.forEach((x,k)=>{if(x.n>S[rs].n)rs=k;});
+    const c=(a,b)=>b?100*(a/b-1):null;
+    const tileC=(label,val,cv,cmpTxt)=>{const s=el('div',{class:'muted'});if(cv!=null){s.append(el('span',{class:cv>=0?'up':'down'},(cv>=0?'+':'')+Math.round(cv)+'%'),' '+cmpTxt);}else s.append(cmpTxt&&cv==null?'':'');return el('div',{class:'card tile'},el('div',{class:'muted'},label),el('div',{class:'v'},val),s);};
+    $('#dkpis').replaceChildren(
+      tileC('Sales',fmt(T.r)+' DA',lw?c(T.r,lw.r):null,'vs last '+DOWL[w]),
+      tileC('vs usual '+DOWL[w],avgR?fmt(avgR)+' DA':'—',avgR?c(T.r,avgR):null,'vs 4-week average'),
+      tileC('Tickets',fmt(T.n),lw?c(T.n,lw.n):null,'vs last '+DOWL[w]),
+      tileC('Average ticket',fmt(T.r/T.n)+' DA',lw?c(T.r/T.n,lw.r/lw.n):null,'vs last '+DOWL[w]),
+      el('div',{class:'card tile'},el('div',{class:'muted'},'Rush of the day'),el('div',{class:'v'},slotRange(rs)),el('div',{class:'muted'},`${S[rs].n} tickets, ${fmt(S[rs].r)} DA`)),
+      el('div',{class:'card tile'},el('div',{class:'muted'},'Discounts / takeaway'),el('div',{class:'v'},fmt(T.dc)+' DA'),el('div',{class:'muted'},`${T.dn} discounted tickets · ${Math.round(100*T.tk/T.n)}% takeaway`)));
+    const H=Array.from({length:24},(_,h)=>({r:S[2*h].r+S[2*h+1].r,n:S[2*h].n+S[2*h+1].n}));
+    const RH=Array.from({length:24},()=>0);refs.forEach(x=>{const s2=daySlots(x);for(let h=0;h<24;h++)RH[h]+=(s2[2*h].r+s2[2*h+1].r)/refs.length;});
+    const order=[...Array(24).keys()].map(k=>(k+6)%24).filter(h=>H[h].n>0||RH[h]>0);
+    bars($('#c-dhour'),order.map(h=>({label:h+'h',v:H[h].r,v2:refs.length?RH[h]:null,tip:[`${h}h–${(h+1)%24}h`,`${fmt(H[h].r)} DA, ${H[h].n} tickets`,refs.length?`Usual ${DOWL[w]}: ${fmt(RH[h])} DA`:'']})));
+    const k=dIdx[d],rows=D.dprod.filter(x=>x[0]===k).map(x=>({name:P[x[1]].name,cat:P[x[1]].cat,q:x[2],r:x[3]}));
+    const tot=rows.reduce((s,x)=>s+x.r,0);
+    table($('#tbl-dprod'),[{h:'Product',get:r=>r.name},{h:'Category',get:r=>r.cat},{h:'Qty',n:1,get:r=>r.q,f:fmt},{h:'Revenue (DA)',n:1,get:r=>r.r,f:fmt},{h:'Share',n:1,get:r=>100*r.r/tot,f:v=>v.toFixed(1)+'%'}],rows.sort((a,b)=>b.r-a.r));
+  }
+  const last30=[];for(let k=29;k>=0;k--){const x=addDays(d,-k);const tt=dayTotals(x);last30.push({d:x,label:x.slice(8)+'/'+x.slice(5,7),v:tt?tt.r:0,color:x===d?css('--c1'):css('--soft'),tip:[DOWL[dowOf(x)]+' '+x,tt?`${fmt(tt.r)} DA, ${tt.n} tickets`:'Closed / no sales']});}
+  bars($('#c-d30'),last30,{showVals:false,onClick:it=>window.__setDay(it.d)});
+}
+function rush(f,t){
+  const mode=(document.querySelector('input[name=hm]:checked')||{}).value||'n';
+  const A=Array.from({length:7},()=>Array.from({length:48},()=>({r:0,n:0})));
+  D.wslot.forEach(([ym,w,s,r,n])=>{if(inR(ym,f,t)){A[w][s].r+=r;A[w][s].n+=n;}});
+  const nd=Array(7).fill(0);D.daily.forEach(d=>{if(inR(d[0].slice(0,7),f,t))nd[dowOf(d[0])]++;});
+  const order=[...Array(48).keys()].map(k=>(k+12)%48);// from 06:00
+  const used=order.filter(s=>A.some((row,w)=>nd[w]&&row[s].n/nd[w]>=0.5));
+  const val=(w,s)=>nd[w]?(mode==='n'?A[w][s].n:A[w][s].r)/nd[w]:0;
+  // tiles + table: average per day across all weekdays
+  const totDays=nd.reduce((a,b)=>a+b,0)||1;
+  const all=used.map(s=>({s,n:A.reduce((a,row)=>a+row[s].n,0)/totDays,r:A.reduce((a,row)=>a+row[s].r,0)/totDays}));
+  const byN=all.slice().sort((a,b)=>b.n-a.n);
+  const busyW=[...Array(7).keys()].map(w=>{let b=used[0];used.forEach(s=>{if(val(w,s)>val(w,b))b=s;});return {w,s:b,v:nd[w]?A[w][b].n/nd[w]:0};});
+  const lunch=all.filter(x=>x.s>=22&&x.s<32).sort((a,b)=>b.n-a.n)[0],eve=all.filter(x=>x.s>=36&&x.s<48).sort((a,b)=>b.n-a.n)[0];
+  const tt=(label,v,sub)=>el('div',{class:'card tile'},el('div',{class:'muted'},label),el('div',{class:'v'},v),el('div',{class:'muted'},sub));
+  $('#rkpis').replaceChildren(
+    tt('Biggest rush',byN[0]?slotRange(byN[0].s):'—',byN[0]?`${byN[0].n.toFixed(1)} tickets on an average day`:''),
+    tt('Lunch peak',lunch?slotRange(lunch.s):'—',lunch?`${lunch.n.toFixed(1)} tickets / 30 min`:''),
+    tt('Evening peak',eve?slotRange(eve.s):'—',eve?`${eve.n.toFixed(1)} tickets / 30 min`:''),
+    tt('Busiest weekday slot',(()=>{const b=busyW.slice().sort((a,b)=>b.v-a.v)[0];return b&&b.v?DOWL[b.w].slice(0,3)+' '+slotLbl(b.s):'—';})(),(()=>{const b=busyW.slice().sort((a,b)=>b.v-a.v)[0];return b?`${b.v.toFixed(1)} tickets on average`:'';})()));
+  table($('#tbl-rush'),[{h:'Time',get:r=>slotRange(r.s),sort:r=>r.s},{h:'Avg tickets per day',n:1,get:r=>r.n,f:v=>v.toFixed(1)},{h:'Avg revenue per day (DA)',n:1,get:r=>r.r,f:fmt},{h:'Busiest on',get:r=>{let b=0;for(let w=1;w<7;w++)if((nd[w]?A[w][r.s].n/nd[w]:0)>(nd[b]?A[b][r.s].n/nd[b]:0))b=w;return DOWL[b];}}],byN.slice(0,12),{sortable:false});
+  // heatmap
+  const box=$('#c-heat');box.replaceChildren();if(!used.length){box.append(el('p',{class:'muted'},'No data.'));return;}
+  const W=box.clientWidth||320,svg=sv('svg',{role:'img','aria-label':'Average tickets per 30 minutes by weekday'});box.append(svg);
+  const left=Math.max(...DOWL.map(d=>textW(svg,d.slice(0,3))))+8,top=4,cw=(W-left)/used.length,ch=28,h=top+7*ch+22;
+  svg.setAttribute('height',h);svg.setAttribute('viewBox',`0 0 ${W} ${h}`);
+  let max=0;for(let w=0;w<7;w++)for(const s of used)max=Math.max(max,val(w,s));
+  const tp=tipOn(box),c1=css('--c1');
+  for(let w=0;w<7;w++){const a=sv('text',{x:left-6,y:top+w*ch+ch/2+4,'text-anchor':'end'});a.textContent=DOWL[w].slice(0,3);svg.append(a);
+    used.forEach((s,k)=>{const v=val(w,s),op=max?v/max:0;
+      const r=sv('rect',{x:left+k*cw+1,y:top+w*ch+1,width:Math.max(1,cw-2),height:ch-2,rx:2,fill:c1,'fill-opacity':(0.06+0.94*op).toFixed(3)});
+      r.addEventListener('pointermove',ev=>showTip(box,tp,ev,[`${DOWL[w]} ${slotRange(s)}`,`${(nd[w]?A[w][s].n/nd[w]:0).toFixed(1)} tickets on average`,`${fmt(nd[w]?A[w][s].r/nd[w]:0)} DA on average`,`${nd[w]} ${DOWL[w]}s in period`]));
+      r.addEventListener('pointerleave',()=>tp.classList.add('hidden'));svg.append(r);});}
+  const every=Math.max(1,Math.ceil((textW(svg,'00:00')+6)/cw));
+  used.forEach((s,k)=>{if(s%2===0&&k%every===0||every===1&&s%2===0){const a=sv('text',{x:left+k*cw,y:top+7*ch+14});a.textContent=slotLbl(s);svg.append(a);}});
 }
 function prodAgg(f,t){const A=P.map(()=>({q:0,r:0}));D.pmonth.forEach(([ym,k,q,r])=>{if(inR(ym,f,t)){A[k].q+=q;A[k].r+=r;}});return A;}
 function prod(f,t,cur,prev,pf,pt){
