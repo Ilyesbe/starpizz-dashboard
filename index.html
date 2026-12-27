@@ -237,7 +237,7 @@ button.primary{background:var(--c1);color:#fff;border-color:var(--c1);padding:8p
       </div>
       <div class="grid" style="margin-top:12px">
         <div class="card"><h3>Expenses by month</h3><p class="muted">Invoices entered each month. Payments to suppliers are not counted twice.</p><div class="chart" id="c-exmon"></div></div>
-        <div class="card"><h3>Price tracker</h3><p class="muted">Last price paid per item, compared with the purchase before. Filled from the invoice lines.</p><div class="tw" style="max-height:340px"><table id="tbl-price"></table></div></div>
+        <div class="card"><h3>Price tracker</h3><p class="muted">Last price paid per item, compared with the purchase before. Filled from the invoice lines.</p><label class="muted" style="display:flex;gap:6px;align-items:center;margin:4px 0"><input type="checkbox" id="ex-allitems" style="min-height:auto"> Show every item from the menu (also those not bought yet)</label><div class="tw" style="max-height:340px"><table id="tbl-price"></table></div></div>
       </div>
       <div class="card" style="margin-top:12px"><h3>Entries in this period</h3>
         <div class="bar"><input id="ex-q" placeholder="Search a supplier, item, note…"><span class="muted" id="ex-note2"></span><button id="ex-csv" type="button">Download CSV</button><button id="ex-refresh" type="button">Refresh</button></div>
@@ -331,7 +331,7 @@ const FR={
 'Not saved: check your internet connection and try again.':'Non enregistré : vérifiez la connexion internet et réessayez.',
 'Could not read the repo. Check the token and repo name.':'Impossible de lire le dépôt. Vérifiez la clé et le nom du dépôt.',
 'Chicken':'Poulet','Meat':'Viande','Cheese & dairy':'Fromage & laitiers','Vegetables':'Légumes','Bread & dough':'Pain & pâte','Drinks':'Boissons','Oil, spices & sauces':'Huile, épices & sauces',
-'Packaging':'Emballage','Gas & electricity':'Gaz & électricité','Water':'Eau','Wages':'Salaires','Rent':'Loyer','Repairs & equipment':'Réparations & matériel','Transport':'Transport','Other':'Autre','Groceries':'Épicerie','Frying oil':'Huile de friture','Sauces & spices':'Sauces & épices','Payment':'Versement',
+'Packaging':'Emballage','Gas & electricity':'Gaz & électricité','Water':'Eau','Wages':'Salaires','Rent':'Loyer','Repairs & equipment':'Réparations & matériel','Transport':'Transport','Other':'Autre','Groceries':'Épicerie','Cleaning & hygiene':'Nettoyage & hygiène','Show every item from the menu (also those not bought yet)':'Afficher tous les articles du menu (aussi ceux pas encore achetés)','Frying oil':'Huile de friture','Sauces & spices':'Sauces & épices','Payment':'Versement',
 'Invoice / expense':'Facture / dépense','Payment to a supplier (versement)':'Versement à un fournisseur','Supplier (e.g. butcher)':'Fournisseur (ex. boucher)','Total to pay (DA)':'Net à payer (DA)',
 'Invoice lines (optional, to follow prices): item, quantity, price per unit.':'Lignes de la facture (facultatif, pour suivre les prix) : article, quantité, prix unitaire.','+ Add a line':'+ Ajouter une ligne',
 'Item':'Article','Qty':'Qté','Unit':'Unité','Price / unit':'Prix unitaire','Remove':'Retirer','piece':'pièce','pack':'paquet','box':'carton','Lines total':'Total des lignes','difference':'écart',
@@ -651,7 +651,7 @@ function rush(f,t){
 }
 
 // ---------- expenses (saved in the private GitHub repo) ----------
-const EXCATS=['Chicken','Meat','Cheese & dairy','Vegetables','Bread & dough','Groceries','Drinks','Frying oil','Sauces & spices','Packaging','Gas & electricity','Water','Wages','Rent','Repairs & equipment','Transport','Other'];
+const EXCATS=['Chicken','Meat','Cheese & dairy','Vegetables','Bread & dough','Groceries','Drinks','Frying oil','Sauces & spices','Packaging','Cleaning & hygiene','Gas & electricity','Water','Wages','Rent','Repairs & equipment','Transport','Other'];
 const EXPATH='expenses.json',EXTOK='sp_gh_token',EXREPO='sp_gh_repo';
 let EX={list:[],sha:null,loaded:false,busy:false,embeddedBad:false};
 const ghRepo=()=>{if(D&&D.gh&&D.gh.repo)return D.gh.repo;try{return localStorage.getItem(EXREPO)||'Ilyesbe/starpizz-expenses';}catch(e){return 'Ilyesbe/starpizz-expenses';}};
@@ -691,13 +691,112 @@ function exSetupUI(){
   $('#exp-setup').classList.toggle('hidden',has);$('#exp-main').classList.toggle('hidden',!has);
 }
 const FOODCATS=new Set(['Chicken','Meat','Cheese & dairy','Vegetables','Bread & dough','Groceries','Drinks','Frying oil','Sauces & spices','Oil, spices & sauces','Packaging']);
-const ITEMS={'Poulet désossé':['kg','Chicken'],'Blanc de poulet':['kg','Chicken'],'Kebda':['kg','Chicken'],'Poulet fumé':['kg','Chicken'],'Viande hachée':['kg','Meat'],
- 'Mozzarella':['kg','Cheese & dairy'],'Cheddar':['kg','Cheese & dairy'],'Gruyère':['kg','Cheese & dairy'],'Maasdam':['kg','Cheese & dairy'],'Brie':['kg','Cheese & dairy'],'Cook cheese':['kg','Cheese & dairy'],'Fromage tranche':['piece','Cheese & dairy'],'Yaourt':['piece','Cheese & dairy'],'Oeufs':['piece','Cheese & dairy'],
- 'Pomme de terre':['kg','Vegetables'],'Tomate':['kg','Vegetables'],'Salade':['kg','Vegetables'],'Oignon':['kg','Vegetables'],'Poivron':['kg','Vegetables'],'Champignons':['piece','Groceries'],
- 'Farine':['pack','Bread & dough'],'Levure':['pack','Bread & dough'],'Pain burger':['piece','Bread & dough'],'Tortilla tacos':['pack','Bread & dough'],
- 'Thon':['kg','Groceries'],'Olives':['pack','Groceries'],'Riz':['kg','Groceries'],'Sauce tomate':['piece','Groceries'],'Huile de friture':['L','Frying oil'],
- 'Mayonnaise':['piece','Sauces & spices'],'Ketchup':['piece','Sauces & spices'],'Épices':['pack','Sauces & spices'],'Boisson 1 L':['piece','Drinks'],'Canette':['piece','Drinks'],'Jus':['piece','Drinks'],'Eau 0.5 L':['piece','Drinks'],
- 'Boîte pizza':['piece','Packaging'],'Emballage sandwich':['piece','Packaging'],'Sac':['pack','Packaging']};
+const ITEMS={'Poulet désossé':['kg','Chicken'],
+ 'Blanc de poulet':['kg','Chicken'],
+ 'Kebda (foie de poulet)':['kg','Chicken'],
+ 'Poulet fumé':['kg','Chicken'],
+ 'Poulet entier':['kg','Chicken'],
+ 'Viande hachée':['kg','Meat'],
+ 'Pepperoni':['kg','Meat'],
+ 'Cachir':['kg','Meat'],
+ 'Mozzarella (900 g)':['piece','Cheese & dairy'],
+ 'Cheddar':['kg','Cheese & dairy'],
+ 'Cheddar tranches':['pack','Cheese & dairy'],
+ 'Fromage tranche':['pack','Cheese & dairy'],
+ 'Gruyère':['kg','Cheese & dairy'],
+ 'Maasdam':['kg','Cheese & dairy'],
+ 'Brie':['kg','Cheese & dairy'],
+ 'Camembert':['piece','Cheese & dairy'],
+ 'Cook cheese':['kg','Cheese & dairy'],
+ 'Boursin':['piece','Cheese & dairy'],
+ 'Crème fraîche':['L','Cheese & dairy'],
+ 'Lait':['L','Cheese & dairy'],
+ 'Beurre':['kg','Cheese & dairy'],
+ 'Yaourt':['piece','Cheese & dairy'],
+ 'Oeufs (plateau 30)':['pack','Cheese & dairy'],
+ 'Pomme de terre':['kg','Vegetables'],
+ 'Tomate':['kg','Vegetables'],
+ 'Salade (laitue)':['piece','Vegetables'],
+ 'Oignon':['kg','Vegetables'],
+ 'Poivron':['kg','Vegetables'],
+ 'Concombre':['kg','Vegetables'],
+ 'Carotte':['kg','Vegetables'],
+ 'Citron':['kg','Vegetables'],
+ 'Ail':['kg','Vegetables'],
+ 'Persil / coriandre':['piece','Vegetables'],
+ 'Farine (sac)':['pack','Bread & dough'],
+ 'Levure':['pack','Bread & dough'],
+ 'Pain burger':['piece','Bread & dough'],
+ 'Pain naan':['piece','Bread & dough'],
+ 'Pain roulé (wrap)':['piece','Bread & dough'],
+ 'Tortilla tacos':['pack','Bread & dough'],
+ 'Sucre':['kg','Bread & dough'],
+ 'Thon':['kg','Groceries'],
+ 'Olives':['pack','Groceries'],
+ 'Champignons (boîte)':['piece','Groceries'],
+ 'Riz':['kg','Groceries'],
+ 'Sauce tomate (pizza)':['piece','Groceries'],
+ 'Concentré de tomate':['piece','Groceries'],
+ 'Maïs (boîte)':['piece','Groceries'],
+ 'Macédoine (boîte)':['piece','Groceries'],
+ 'Chips':['pack','Groceries'],
+ 'Chapelure / panure':['kg','Groceries'],
+ 'Oignons frits':['pack','Groceries'],
+ 'Anchois':['piece','Groceries'],
+ 'Câpres':['piece','Groceries'],
+ 'Huile de table':['L','Groceries'],
+ 'Barre chocolat (menu enfant)':['piece','Groceries'],
+ 'Tiramisu':['piece','Groceries'],
+ 'Cheesecake':['piece','Groceries'],
+ 'Huile de friture':['L','Frying oil'],
+ 'Mayonnaise':['piece','Sauces & spices'],
+ 'Ketchup':['piece','Sauces & spices'],
+ 'Moutarde':['piece','Sauces & spices'],
+ 'Sauce fromagère (tacos)':['piece','Sauces & spices'],
+ 'Sauce algérienne':['piece','Sauces & spices'],
+ 'Sauce barbecue':['piece','Sauces & spices'],
+ 'Sauce piquante / harissa':['piece','Sauces & spices'],
+ 'Sauce chili thaï':['piece','Sauces & spices'],
+ 'Sauce salsa / mexicaine':['piece','Sauces & spices'],
+ 'Vinaigre':['L','Sauces & spices'],
+ 'Épices tandoori':['pack','Sauces & spices'],
+ 'Curry':['pack','Sauces & spices'],
+ 'Origan':['pack','Sauces & spices'],
+ 'Paprika':['pack','Sauces & spices'],
+ 'Poivre noir':['pack','Sauces & spices'],
+ 'Cumin':['pack','Sauces & spices'],
+ 'Sel':['pack','Sauces & spices'],
+ 'Boisson 1 L':['piece','Drinks'],
+ 'Canette':['piece','Drinks'],
+ 'Jus':['piece','Drinks'],
+ 'Eau 0.5 L':['piece','Drinks'],
+ 'Eau 1.5 L':['piece','Drinks'],
+ 'Boîte pizza':['piece','Packaging'],
+ 'Boîte méga pizza':['piece','Packaging'],
+ 'Boîte burger':['piece','Packaging'],
+ 'Papier sandwich':['pack','Packaging'],
+ 'Boîte tacos / naan':['piece','Packaging'],
+ 'Barquette bol / salade':['piece','Packaging'],
+ 'Boîte tenders':['piece','Packaging'],
+ 'Barquette plat':['piece','Packaging'],
+ 'Pot à sauce':['pack','Packaging'],
+ 'Sac':['pack','Packaging'],
+ 'Serviettes':['pack','Packaging'],
+ 'Gobelets':['pack','Packaging'],
+ 'Couverts':['pack','Packaging'],
+ 'Papier aluminium':['piece','Packaging'],
+ 'Film alimentaire':['piece','Packaging'],
+ 'Gants':['box','Packaging'],
+ 'Jouet surprise (menu enfant)':['piece','Packaging'],
+ 'Javel':['L','Cleaning & hygiene'],
+ 'Liquide vaisselle':['L','Cleaning & hygiene'],
+ 'Dégraissant':['L','Cleaning & hygiene'],
+ 'Sacs poubelle':['pack','Cleaning & hygiene'],
+ 'Éponges':['pack','Cleaning & hygiene'],
+ 'Essuie-tout':['pack','Cleaning & hygiene'],
+ 'Gaz (bouteille butane)':['piece','Gas & electricity'],
+ 'Facture électricité / gaz':['piece','Gas & electricity'],
+ 'Facture eau':['piece','Water']};
 const UNITS=['kg','L','piece','pack','box'];
 const exKind=x=>x.kind||'buy',exPay=x=>x.pay||(x.till?'till':'cash');
 const exBuys=L=>L.filter(x=>exKind(x)==='buy');
@@ -763,7 +862,7 @@ function exLists(){
   $('#ex-sups').replaceChildren(...sups.map(x=>el('option',{value:x.name})));
   const ch=$('#ex-supchips');ch.replaceChildren();if(sups.length){ch.append(el('span',{class:'muted'},'Your suppliers:'));sups.slice(0,10).forEach(s=>{const b=el('button',{type:'button',class:'chip','data-s':s.name},s.name);b.onclick=()=>exPickSupplier(s.name);ch.append(b);});i18nApply(ch);}
   const items=[...new Set([...Object.keys(ITEMS),...EX.list.flatMap(x=>exLinesOf(x).map(l=>l.item.trim()))])].sort((a,b)=>a.localeCompare(b,'fr'));
-  $('#ex-items').replaceChildren(...items.map(x=>el('option',{value:x})));
+  $('#ex-items').replaceChildren(...items.map(x=>el('option',{value:x,label:ITEMS[x]?tr(ITEMS[x][1]):''})));
 }
 function exReset(){['#ex-amt','#ex-note','#ex-sup'].forEach(q=>$(q).value='');$('#ex-amt').dataset.auto='';$('#ex-lines').replaceChildren();$('#ex-photo').value='';$('#ex-photo-l').textContent='Invoice photo';i18nApply($('#ex-photo-l').parentNode);$('#ex-sum').textContent='';
   document.querySelectorAll('#ex-supchips button').forEach(b=>b.setAttribute('aria-pressed','false'));}
@@ -805,7 +904,7 @@ function exInit(){
     EX.busy=true;td.textContent='…';
     try{await exSave(l=>l.filter(x=>x.id!==id),'Delete entry '+id);$('#ex-msg').textContent=tr('Deleted.');}catch(x){$('#ex-msg').textContent=tr('Not saved: check your internet connection and try again.');}
     EX.busy=false;exLists();render();});
-  $('#ex-q').addEventListener('input',render);
+  $('#ex-q').addEventListener('input',render);$('#ex-allitems').addEventListener('change',render);
   $('#ex-csv').onclick=()=>{const rows=[['date','type','supplier','category','item','quantity','unit','unit_price','line_total','invoice_total','paid_with','note','photo']];
     EX.list.slice().sort((a,b)=>a.date<b.date?-1:1).forEach(x=>{const base=[x.date,exKind(x)==='pay'?'payment':'invoice',x.supplier||'',x.category];const tail=[x.amount,exPay(x),x.note||'',x.photo||''];const ls=exLinesOf(x);
       if(ls.length)ls.forEach(l=>rows.push([...base,l.item,l.qty,l.unit,r2(l.price),r2(l.qty*l.price),...tail]));else rows.push([...base,'','','','','',...tail]);});
@@ -843,7 +942,9 @@ function exp(f,t,cur){
   bars($('#c-exmon'),ms.map(m=>({label:MON[+m.slice(5)-1]+' '+m.slice(2,4),v:E[m],tip:[ymLabel(m),`Expenses: ${fmt(E[m])} DA`,S[m]?`Sales: ${fmt(S[m])} DA`:'Sales: not updated yet',S[m]?`${(100*E[m]/S[m]).toFixed(1)}% of sales`:'']})),{color:css('--c3')});
   const byItem={};exBuys(EX.list).slice().sort((a,b)=>(a.date+a.added)<(b.date+b.added)?-1:1).forEach(x=>exLinesOf(x).forEach(l=>{(byItem[l.item.trim().toLowerCase()+'|'+l.unit]??=[]).push({...l,date:x.date,sup:x.supplier||''});}));
   const PR=Object.values(byItem).map(a=>{const l=a[a.length-1],p=a.length>1?a[a.length-2]:null;return {item:l.item.trim(),unit:l.unit,up:l.price,pp:p?p.price:null,ch:p?100*(l.price-p.price)/p.price:null,date:l.date,sup:l.sup};}).sort((a,b)=>a.item.localeCompare(b.item,'fr'));
-  if(PR.length)table($('#tbl-price'),[{h:'Item',w:1,get:r=>r.item},{h:'Last price',n:1,get:r=>r.up,f:(v,r)=>`${fmt(v)} DA/${tr(r.unit)}`},{h:'Before',n:1,m:1,get:r=>r.pp??-1,f:v=>v<0?'—':fmt(v)},{h:'Change',n:1,get:r=>r.ch??-999,f:v=>v===-999?'—':el('span',{class:v>0.5?'down':v<-0.5?'up':''},(v>0?'+':'')+v.toFixed(1)+' %')},{h:'Date',m:1,get:r=>r.date},{h:'Supplier',m:1,get:r=>r.sup}],PR,{sortable:true});
+  if($('#ex-allitems').checked){const have=new Set(PR.map(r=>r.item.toLowerCase()));Object.entries(ITEMS).forEach(([n,[u,c]])=>{if(!have.has(n.toLowerCase()))PR.push({item:n,unit:u,up:null,pp:null,ch:null,date:'',sup:'',cat:c});});
+    const order=Object.keys(ITEMS);PR.sort((a,b)=>{const ia=order.indexOf(a.item),ib=order.indexOf(b.item);return (ia<0?999:ia)-(ib<0?999:ib)||a.item.localeCompare(b.item,'fr');});}
+  if(PR.length)table($('#tbl-price'),[{h:'Item',w:1,get:r=>r.item},{h:'Category',m:1,get:r=>(ITEMS[r.item]||[])[1]||''},{h:'Last price',n:1,get:r=>r.up??-1,f:(v,r)=>v<0?'—':`${fmt(v)} DA/${tr(r.unit)}`},{h:'Before',n:1,m:1,get:r=>r.pp??-1,f:v=>v<0?'—':fmt(v)},{h:'Change',n:1,get:r=>r.ch??-999,f:v=>v===-999?'—':el('span',{class:v>0.5?'down':v<-0.5?'up':''},(v>0?'+':'')+v.toFixed(1)+' %')},{h:'Date',m:1,get:r=>r.date},{h:'Supplier',m:1,get:r=>r.sup}],PR,{sortable:true});
   else $('#tbl-price').replaceChildren(el('tr',{},el('td',{class:'muted'},'No invoice lines yet.')));
   const q=$('#ex-q').value.trim().toLowerCase();
   const rows=L.filter(x=>!q||[x.note,x.supplier,x.category,tr(x.category||''),...exLinesOf(x).map(l=>l.item)].some(v=>(v||'').toLowerCase().includes(q)));
