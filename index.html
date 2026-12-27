@@ -105,7 +105,7 @@ tr.cut td{border-bottom:2px solid var(--c1)}
     <p class="muted" id="sub"></p>
   </header>
   <nav class="tabs" id="tabs">
-    <button data-t="day" aria-selected="true">Day</button><button data-t="ov" aria-selected="false">Overview</button><button data-t="time">Rush hours</button><button data-t="prod">Products</button><button data-t="menu">Menu</button><button data-t="price">Prices</button><button data-t="cash">Discounts &amp; cash</button>
+    <button data-t="day" aria-selected="true">Day</button><button data-t="ov" aria-selected="false">Overview</button><button data-t="time">Rush hours</button><button data-t="prod">Products</button><button data-t="menu">Menu</button><button data-t="price">Prices</button><button data-t="cash">Discounts &amp; cash</button><button data-t="exp">Expenses</button>
   </nav>
   <div class="bar" id="pbar">
     <label>From <select id="from"></select></label>
@@ -175,6 +175,37 @@ tr.cut td{border-bottom:2px solid var(--c1)}
     </div>
   </section>
 
+  <section id="t-exp" class="hidden">
+    <div class="card" id="exp-setup" style="margin-bottom:12px">
+      <h3>Connect your private GitHub repo (once per phone / PC)</h3>
+      <p class="muted">Expenses are saved in your private repo, so every device sees the same list. Create a key on GitHub: Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. Repository access: Only select repositories → starpizz-sales-data. Permissions: Contents → Read and write. Copy the token and paste it here.</p>
+      <div class="bar"><input id="ex-repo" value="Ilyesbe/starpizz-sales-data" aria-label="Repository" style="flex:1 1 220px"><input id="ex-token" type="password" placeholder="Paste the token (github_pat_…)" autocomplete="off" style="flex:2 1 260px"><button id="ex-connect">Connect</button></div>
+      <p class="muted" id="ex-setup-msg"></p>
+    </div>
+    <div id="exp-main" class="hidden">
+      <div class="card" style="margin-bottom:12px"><h3>Add an expense</h3>
+        <form id="ex-form" class="bar" autocomplete="off">
+          <input type="date" id="ex-date" aria-label="Date" required>
+          <input type="number" id="ex-amt" placeholder="Amount (DA)" min="0" step="any" inputmode="decimal" required style="width:140px">
+          <select id="ex-cat" aria-label="Category"></select>
+          <input id="ex-note" placeholder="Note (supplier, item…)" style="flex:1 1 180px">
+          <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ex-till" style="min-height:auto"> Paid from the till</label>
+          <button type="submit" id="ex-add">Add</button>
+        </form>
+        <p class="muted" id="ex-msg"></p>
+      </div>
+      <div class="tiles" id="ex-kpis"></div>
+      <div class="grid">
+        <div class="card"><h3>Expenses by category</h3><div class="chart" id="c-excat"></div></div>
+        <div class="card"><h3>Expenses by month</h3><p class="muted">Total of the expenses entered each month.</p><div class="chart" id="c-exmon"></div></div>
+      </div>
+      <div class="card" style="margin-top:12px"><h3>Expenses in this period</h3>
+        <div class="bar"><input id="ex-q" placeholder="Search a note or category…"><span class="muted" id="ex-note2"></span><button id="ex-csv" type="button">Download CSV</button><button id="ex-refresh" type="button">Refresh</button></div>
+        <div class="tw" style="max-height:480px"><table id="tbl-exp"></table></div>
+      </div>
+    </div>
+  </section>
+
   <section id="t-cash" class="hidden">
     <div class="tiles" id="ckpis"></div>
     <div class="grid">
@@ -241,7 +272,19 @@ const FR={
 'Menu item':'Article','Section':'Section','Menu price':'Prix menu','Cumul':'Cumul','Till name':'Nom en caisse',
 '100% (free) discounts':'Remises 100 % (offert)','Cash taken from till':'Argent sorti de la caisse','Monthly reports found':'Rapports mensuels trouvés','months in this period':'mois sur la période',
 'Type':'Type','Amount (DA)':'Montant (DA)','Lines':'Lignes','Label':'Libellé','Total (DA)':'Total (DA)','Times':'Fois','Month':'Mois',
-'POULET FRIT (KENTAKI)':'POULET FRIT (KENTAKI)'
+'POULET FRIT (KENTAKI)':'POULET FRIT (KENTAKI)',
+'Expenses':'Dépenses','Connect your private GitHub repo (once per phone / PC)':'Connecter votre dépôt GitHub privé (une fois par téléphone / PC)',
+'Expenses are saved in your private repo, so every device sees the same list. Create a key on GitHub: Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. Repository access: Only select repositories → starpizz-sales-data. Permissions: Contents → Read and write. Copy the token and paste it here.':'Les dépenses sont enregistrées dans votre dépôt privé : tous vos appareils voient la même liste. Créez une clé sur GitHub : Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. Repository access : Only select repositories → starpizz-sales-data. Permissions : Contents → Read and write. Copiez la clé et collez-la ici.',
+'Paste the token (github_pat_…)':'Collez la clé (github_pat_…)','Connect':'Connecter','Repository':'Dépôt','Add an expense':'Ajouter une dépense','Amount (DA)':'Montant (DA)',
+'Note (supplier, item…)':'Note (fournisseur, article…)','Paid from the till':'Payé avec la caisse','Add':'Ajouter','Expenses by category':'Dépenses par catégorie',
+'Expenses by month':'Dépenses par mois','Total of the expenses entered each month.':'Total des dépenses saisies chaque mois.','Expenses in this period':'Dépenses sur la période',
+'Search a note or category…':'Chercher une note ou catégorie…','Download CSV':'Télécharger CSV','Refresh':'Actualiser','Expenses entered':'Dépenses saisies',
+'Sales minus expenses':'Ventes moins dépenses','no expenses entered yet':'aucune dépense saisie','Note':'Note','Till':'Caisse','Delete':'Supprimer','Delete?':'Supprimer ?',
+'Saving…':'Enregistrement…','Saved.':'Enregistré.','Deleted.':'Supprimé.','Checking…':'Vérification…','Expenses that day':'Dépenses du jour',
+'Not saved: check your internet connection and try again.':'Non enregistré : vérifiez la connexion internet et réessayez.',
+'Could not read the repo. Check the token and repo name.':'Impossible de lire le dépôt. Vérifiez la clé et le nom du dépôt.',
+'Chicken':'Poulet','Meat':'Viande','Cheese & dairy':'Fromage & laitiers','Vegetables':'Légumes','Bread & dough':'Pain & pâte','Drinks':'Boissons','Oil, spices & sauces':'Huile, épices & sauces',
+'Packaging':'Emballage','Gas & electricity':'Gaz & électricité','Water':'Eau','Wages':'Salaires','Rent':'Loyer','Repairs & equipment':'Réparations & matériel','Transport':'Transport','Other':'Autre'
 };
 const PAT=[
 [/^Every till ticket from (.+) to (.+)\. Amounts in DA\. Updated (.+)\.$/,'Tous les tickets de caisse du $1 au $2. Montants en DA. Mis à jour le $3.'],
@@ -263,7 +306,8 @@ const PAT=[
 [/^Price: (.+) DA$/,'Prix : $1 DA'],[/^Sold: (.+)$/,'Vendus : $1'],[/^(.+) sold$/,'$1 vendus'],
 [/^([\d  ,.]+) tickets \(([\d.,]+)%\)$/,'$1 tickets ($2 %)'],[/^(\d+) times$/,'$1 fois'],[/^(\d+) withdrawals$/,'$1 retraits'],
 [/^(.+) DA discounted$/,'$1 DA de remise'],[/^(.+) tickets discounted$/,'$1 tickets remisés'],[/^(\d+) withdrawals, (.+) DA\.$/,'$1 retraits, $2 DA.'],
-[/^(.+) DA, (.+) tickets$/,'$1 DA, $2 tickets']
+[/^(.+) DA, (.+) tickets$/,'$1 DA, $2 tickets'],[/^(\d+) entries$/,'$1 saisies'],[/^expenses = ([\d.]+)% of sales$/,'dépenses = $1 % des ventes'],[/^([\d.]+)% of expenses$/,'$1 % des dépenses'],
+[/^Sales: (.+) DA$/,'Ventes : $1 DA'],[/^([\d.]+)% of sales$/,'$1 % des ventes'],[/^Expenses: (.+) DA$/,'Dépenses : $1 DA'],[/^(\d+) entries, (.+) DA\.$/,'$1 saisies, $2 DA.'],[/^Sales minus expenses: (.+) DA$/,'Ventes moins dépenses : $1 DA']
 ];
 function tr(str){
   if(LANG==='en'||str==null)return str;
@@ -374,14 +418,14 @@ function table(tb,cols,rows,{sortable=true,cutAt=-1}={}){
   let sk=tb._sk??null,sd=tb._sd??-1;
   const draw=()=>{let rs=rows.slice();if(sk!=null){const c=cols[sk];rs.sort((a,b)=>{const x=c.sort?c.sort(a):c.get(a),y=c.sort?c.sort(b):c.get(b);return (x>y?1:x<y?-1:0)*sd;});}
     const th=el('tr',{},...cols.map((c,k)=>{const h=el('th',{class:(c.n?'n':'')+(c.m?' m-hide':'')},c.h+(sk===k?(sd>0?' ▲':' ▼'):''));if(sortable)h.addEventListener('click',()=>{if(sk===k)sd=-sd;else{sk=k;sd=c.n?-1:1;}tb._sk=sk;tb._sd=sd;draw();});return h;}));
-    tb.replaceChildren(el('thead',{},th),el('tbody',{},...rs.map((r,i)=>{const tr=el('tr',{class:(sk==null&&i===cutAt)?'cut':''},...cols.map(c=>{const v=c.get(r);const td=el('td',{class:(c.n?'n':'')+(c.m?' m-hide':'')+(c.w?' wrapc':'')},c.f?c.f(v,r):(v??'—'));if(c.cls)td.className+=' '+c.cls(v,r);return td;}));return tr;})));};
+    tb.replaceChildren(el('thead',{},th),el('tbody',{},...rs.map((r,i)=>{const tr=el('tr',{class:(sk==null&&i===cutAt)?'cut':'','data-id':r&&r.id!=null&&typeof r.id==='string'?r.id:''},...cols.map(c=>{const v=c.get(r);const td=el('td',{class:(c.n?'n':'')+(c.m?' m-hide':'')+(c.w?' wrapc':'')},c.f?c.f(v,r):(v??'—'));if(c.cls)td.className+=' '+c.cls(v,r);return td;}));return tr;})));};
   draw();
 }
 
 // ---------- app ----------
 let dIdx,D,P,months,state={from:null,to:null,tab:'day',day:null};
 function start(data){
-  $('#lock').onclick=()=>{try{localStorage.removeItem(KEYSTORE);}catch(e){}location.reload();};
+  $('#lock').onclick=()=>{try{localStorage.removeItem(KEYSTORE);localStorage.removeItem(EXTOK);}catch(e){}location.reload();};
   D=data;$('#login').classList.add('hidden');$('#app').classList.remove('hidden');
   P=D.products.map(([name,cat])=>({name,cat}));
   months=[...new Set(D.daily.map(d=>d[0].slice(0,7)))].sort();
@@ -408,6 +452,7 @@ function start(data){
   for(const [id,ev] of [['#q','input'],['#catf','change'],['#secf','change'],['#pp','change'],['#wq','input']])$(id).addEventListener(ev,render);
   window.addEventListener('scroll',()=>document.querySelectorAll('.tip').forEach(t=>t.classList.add('hidden')),{passive:true});
   let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(render,150);});
+  exInit();
   render();
 }
 const shiftY=(ym,n)=>(+ym.slice(0,4)+n)+ym.slice(4);
@@ -423,7 +468,7 @@ function render(){
   const cur=sumDays(f,t),prev=sumDays(pf,pt,cut);
   $('#cmpnote').textContent=prev.days?`Compared with ${ymLabel(pf)} – ${ymLabel(pt)}${cut?' (to the same day)':''}.`:'';
   $('#pbar').classList.toggle('hidden',state.tab==='day');
-  ({day,ov,time,prod,menu,price,cash})[state.tab](f,t,cur,prev,pf,pt);
+  ({day,ov,time,prod,menu,price,cash,exp})[state.tab](f,t,cur,prev,pf,pt);
   i18nApply();
 }
 function ov(f,t,cur,prev){
@@ -480,6 +525,7 @@ function day(){
       tileC('Tickets',fmt(T.n),lw?c(T.n,lw.n):null,'vs last '+DOWL[w]),
       tileC('Average ticket',fmt(T.r/T.n)+' DA',lw?c(T.r/T.n,lw.r/lw.n):null,'vs last '+DOWL[w]),
       el('div',{class:'card tile'},el('div',{class:'muted'},'Rush of the day'),el('div',{class:'v'},slotRange(rs)),el('div',{class:'muted'},`${S[rs].n} tickets, ${fmt(S[rs].r)} DA`)),
+      ...(EX.loaded?[(()=>{const e=EX.list.filter(x=>x.date===d).reduce((a,x)=>a+x.amount,0);return el('div',{class:'card tile'},el('div',{class:'muted'},'Expenses that day'),el('div',{class:'v'},fmt(e)+' DA'),el('div',{class:'muted'},`Sales minus expenses: ${fmt(T.r-e)} DA`));})()]:[]),
       el('div',{class:'card tile'},el('div',{class:'muted'},'Discounts / takeaway'),el('div',{class:'v'},fmt(T.dc)+' DA'),el('div',{class:'muted'},`${T.dn} discounted tickets · ${Math.round(100*T.tk/T.n)}% takeaway`)));
     const H=Array.from({length:24},(_,h)=>({r:S[2*h].r+S[2*h+1].r,n:S[2*h].n+S[2*h+1].n}));
     const RH=Array.from({length:24},()=>0);refs.forEach(x=>{const s2=daySlots(x);for(let h=0;h<24;h++)RH[h]+=(s2[2*h].r+s2[2*h+1].r)/refs.length;});
@@ -541,6 +587,93 @@ function rush(f,t){
       r.addEventListener('pointerleave',()=>tp.classList.add('hidden'));svg.append(r);});}
   const every=Math.max(1,Math.ceil((textW(svg,'00:00')+6)/cw));
   used.forEach((s,k)=>{if(s%2===0&&k%every===0||every===1&&s%2===0){const a=sv('text',{x:left+k*cw,y:top+7*ch+14});a.textContent=slotLbl(s);svg.append(a);}});
+}
+
+// ---------- expenses (saved in the private GitHub repo) ----------
+const EXCATS=['Chicken','Meat','Cheese & dairy','Vegetables','Bread & dough','Drinks','Oil, spices & sauces','Packaging','Gas & electricity','Water','Wages','Rent','Repairs & equipment','Transport','Other'];
+const EXPATH='expenses/expenses.json',EXTOK='sp_gh_token',EXREPO='sp_gh_repo';
+let EX={list:[],sha:null,loaded:false,busy:false};
+const ghRepo=()=>{try{return localStorage.getItem(EXREPO)||'Ilyesbe/starpizz-sales-data';}catch(e){return 'Ilyesbe/starpizz-sales-data';}};
+const ghTok=()=>{try{return localStorage.getItem(EXTOK)||'';}catch(e){return '';}};
+const u8b64=str=>{const b=new TextEncoder().encode(str);let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode(...b.subarray(i,i+0x8000));return btoa(s);};
+const b64u8=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g,'')),c=>c.charCodeAt(0)));
+async function ghGet(tok,repo){
+  const r=await fetch(`https://api.github.com/repos/${repo}/contents/${EXPATH}?t=${Date.now()}`,{headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'},cache:'no-store'});
+  if(r.status===404)return {list:[],sha:null};
+  if(!r.ok)throw new Error('GitHub '+r.status);
+  const j=await r.json();return {list:JSON.parse(b64u8(j.content)).expenses||[],sha:j.sha};
+}
+async function ghPut(tok,repo,list,sha,msg){
+  const body={message:msg,content:u8b64(JSON.stringify({expenses:list},null,1))};if(sha)body.sha=sha;
+  const r=await fetch(`https://api.github.com/repos/${repo}/contents/${EXPATH}`,{method:'PUT',headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.status===409||r.status===422)return null; // someone else saved first
+  if(!r.ok)throw new Error('GitHub '+r.status);
+  return (await r.json()).content.sha;
+}
+// apply an operation and save; on conflict re-read and re-apply
+async function exSave(op,msg){
+  const tok=ghTok(),repo=ghRepo();
+  for(let k=0;k<4;k++){
+    const cur=await ghGet(tok,repo);const next=op(cur.list.slice());
+    const sha=await ghPut(tok,repo,next,cur.sha,msg);
+    if(sha){EX.list=next;EX.sha=sha;EX.loaded=true;return;}
+  }
+  throw new Error('conflict');
+}
+async function exLoad(){
+  const tok=ghTok();if(!tok)return;
+  try{const g=await ghGet(tok,ghRepo());EX.list=g.list;EX.sha=g.sha;EX.loaded=true;$('#ex-msg').textContent='';}
+  catch(e){EX.loaded=false;$('#ex-setup-msg').textContent=tr('Could not read the repo. Check the token and repo name.')+' ('+e.message+')';}
+}
+function exSetupUI(){
+  const has=!!ghTok()&&EX.loaded;
+  $('#exp-setup').classList.toggle('hidden',has);$('#exp-main').classList.toggle('hidden',!has);
+}
+function exInit(){
+  const c=$('#ex-cat');c.replaceChildren(...EXCATS.map(x=>new Option(x,x)));
+  const now=new Date();$('#ex-date').value=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);$('#ex-date').max='2099-12-31';
+  $('#ex-repo').value=ghRepo();
+  $('#ex-connect').onclick=async()=>{const tok=$('#ex-token').value.trim(),repo=$('#ex-repo').value.trim();if(!tok)return;
+    $('#ex-setup-msg').textContent=tr('Checking…');
+    try{await ghGet(tok,repo);localStorage.setItem(EXTOK,tok);localStorage.setItem(EXREPO,repo);$('#ex-token').value='';await exLoad();$('#ex-setup-msg').textContent='';render();}
+    catch(e){$('#ex-setup-msg').textContent=tr('Could not read the repo. Check the token and repo name.')+' ('+e.message+')';}};
+  $('#ex-form').addEventListener('submit',async e=>{e.preventDefault();if(EX.busy)return;
+    const amt=parseFloat(String($('#ex-amt').value).replace(',','.'));if(!(amt>0))return;
+    const it={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),date:$('#ex-date').value,amount:Math.round(amt*100)/100,category:$('#ex-cat').value,note:$('#ex-note').value.trim(),till:$('#ex-till').checked,added:new Date().toISOString()};
+    EX.busy=true;$('#ex-add').disabled=true;$('#ex-msg').textContent=tr('Saving…');
+    try{await exSave(l=>{l.push(it);return l;},`Expense ${it.date} ${it.amount} DA ${it.category}`);$('#ex-amt').value='';$('#ex-note').value='';$('#ex-msg').textContent=tr('Saved.');render();}
+    catch(x){$('#ex-msg').textContent=tr('Not saved: check your internet connection and try again.')+' ('+x.message+')';}
+    EX.busy=false;$('#ex-add').disabled=false;});
+  $('#ex-refresh').onclick=async()=>{await exLoad();render();};
+  $('#tbl-exp').addEventListener('click',async e=>{const td=e.target.closest('td');if(!td||td!==td.parentNode.lastChild)return;const id=td.parentNode.dataset.id;if(!id||EX.busy)return;
+    if(td.dataset.arm!=='1'){td.dataset.arm='1';td.textContent=tr('Delete?');setTimeout(()=>{if(td.isConnected){td.dataset.arm='';td.textContent='✕';}},3000);return;}
+    EX.busy=true;td.textContent='…';
+    try{await exSave(l=>l.filter(x=>x.id!==id),'Delete expense '+id);$('#ex-msg').textContent=tr('Deleted.');}catch(x){$('#ex-msg').textContent=tr('Not saved: check your internet connection and try again.');}
+    EX.busy=false;render();});
+  $('#ex-q').addEventListener('input',render);
+  $('#ex-csv').onclick=()=>{const rows=[['date','amount','category','note','paid_from_till']].concat(EX.list.slice().sort((a,b)=>a.date<b.date?-1:1).map(x=>[x.date,x.amount,x.category,x.note,x.till?'yes':'no']));
+    const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download='expenses.csv';a.click();};
+  exLoad().then(()=>{if(state.tab==='exp'||state.tab==='day')render();});
+}
+const exIn=(f,t)=>EX.list.filter(x=>inR(x.date.slice(0,7),f,t));
+function exp(f,t,cur){
+  exSetupUI();if(!EX.loaded)return;
+  const L=exIn(f,t),tot=L.reduce((a,x)=>a+x.amount,0),till=L.filter(x=>x.till).reduce((a,x)=>a+x.amount,0);
+  const tile=(l,v,sub,cls)=>el('div',{class:'card tile'},el('div',{class:'muted'},l),el('div',{class:'v'+(cls?' '+cls:'')},v),el('div',{class:'muted'},sub));
+  $('#ex-kpis').replaceChildren(tile('Expenses entered',fmt(tot)+' DA',`${L.length} entries`),tile('Sales',fmt(cur.r)+' DA','in this period'),
+    tile('Sales minus expenses',fmt(cur.r-tot)+' DA',tot?`expenses = ${(100*tot/cur.r||0).toFixed(1)}% of sales`:'no expenses entered yet',cur.r-tot>=0?'up':'down'),
+    tile('Paid from the till',fmt(till)+' DA',`${L.filter(x=>x.till).length} entries`));
+  const C={};L.forEach(x=>C[x.category]=(C[x.category]||0)+x.amount);
+  hbars($('#c-excat'),Object.entries(C).sort((a,b)=>b[1]-a[1]).map(([c,v])=>({label:c,v,color:css('--c3'),tip:[c,`${fmt(v)} DA`,`${(100*v/tot).toFixed(1)}% of expenses`]})));
+  const ms=months.filter(m=>inR(m,f,t)),S={},E={};D.daily.forEach(d=>{const m=d[0].slice(0,7);S[m]=(S[m]||0)+d[1];});L.forEach(x=>{const m=x.date.slice(0,7);E[m]=(E[m]||0)+x.amount;});
+  const box=$('#c-exmon');const items=ms.map(m=>({label:MON[+m.slice(5)-1]+(ms.length>12?' '+m.slice(2,4):''),v:E[m]||0,tip:[ymLabel(m),`Expenses: ${fmt(E[m]||0)} DA`,`Sales: ${fmt(S[m]||0)} DA`,S[m]?`${(100*(E[m]||0)/S[m]).toFixed(1)}% of sales`:'']}));
+  bars(box,items,{color:css('--c3')});
+  const q=$('#ex-q').value.trim().toLowerCase();const rows=L.filter(x=>!q||(x.note||'').toLowerCase().includes(q)||x.category.toLowerCase().includes(q)||tr(x.category).toLowerCase().includes(q));
+  $('#ex-note2').textContent=`${rows.length} entries, ${fmt(rows.reduce((a,x)=>a+x.amount,0))} DA.`;
+  const tb=$('#tbl-exp');
+  table(tb,[{h:'Date',get:r=>r.date},{h:'Category',get:r=>r.category},{h:'Amount (DA)',n:1,get:r=>r.amount,f:fmt},{h:'Note',w:1,get:r=>r.note||''},{h:'Till',m:1,get:r=>r.till?'✓':''},{h:'',get:r=>r.id,f:()=>'✕',sort:r=>0}],rows.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0),{sortable:true});
+  tb.querySelectorAll('tbody tr').forEach(rw=>{const td=rw.lastChild;if(td){td.style.cursor='pointer';td.style.color='var(--bad)';td.style.textAlign='center';}});
 }
 function prodAgg(f,t){const A=P.map(()=>({q:0,r:0}));D.pmonth.forEach(([ym,k,q,r])=>{if(inR(ym,f,t)){A[k].q+=q;A[k].r+=r;}});return A;}
 function prod(f,t,cur,prev,pf,pt){
