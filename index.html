@@ -178,7 +178,15 @@ tr.cut td{border-bottom:2px solid var(--c1)}
   <section id="t-exp" class="hidden">
     <div class="card" id="exp-setup" style="margin-bottom:12px">
       <h3>Connect your private GitHub repo (once per phone / PC)</h3>
-      <p class="muted">Expenses are saved in your private repo, so every device sees the same list. Create a key on GitHub: Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. Repository access: Only select repositories → starpizz-sales-data. Permissions: Contents → Read and write. Copy the token and paste it here.</p>
+      <p class="muted">Needed only once on this phone / PC, so expenses can be saved in your private repo.</p>
+      <ol class="muted" style="padding-left:1.2em;line-height:1.6">
+        <li>Tap the button below (log in to GitHub if asked).</li>
+        <li>Token name: starpizz-expenses. Expiration: 1 year.</li>
+        <li>Repository access: Only select repositories → starpizz-sales-data.</li>
+        <li>Repository permissions → Contents → Read and write.</li>
+        <li>Generate token, copy the code (github_pat_…), paste it here, tap Connect.</li>
+      </ol>
+      <p><a id="ex-ghlink" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="display:inline-block;padding:10px 14px;border-radius:8px;background:var(--c1);color:#fff;text-decoration:none">Create the key on GitHub</a></p>
       <div class="bar"><input id="ex-repo" value="Ilyesbe/starpizz-sales-data" aria-label="Repository" style="flex:1 1 220px"><input id="ex-token" type="password" placeholder="Paste the token (github_pat_…)" autocomplete="off" style="flex:2 1 260px"><button id="ex-connect">Connect</button></div>
       <p class="muted" id="ex-setup-msg"></p>
     </div>
@@ -274,7 +282,13 @@ const FR={
 'Type':'Type','Amount (DA)':'Montant (DA)','Lines':'Lignes','Label':'Libellé','Total (DA)':'Total (DA)','Times':'Fois','Month':'Mois',
 'POULET FRIT (KENTAKI)':'POULET FRIT (KENTAKI)',
 'Expenses':'Dépenses','Connect your private GitHub repo (once per phone / PC)':'Connecter votre dépôt GitHub privé (une fois par téléphone / PC)',
-'Expenses are saved in your private repo, so every device sees the same list. Create a key on GitHub: Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. Repository access: Only select repositories → starpizz-sales-data. Permissions: Contents → Read and write. Copy the token and paste it here.':'Les dépenses sont enregistrées dans votre dépôt privé : tous vos appareils voient la même liste. Créez une clé sur GitHub : Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. Repository access : Only select repositories → starpizz-sales-data. Permissions : Contents → Read and write. Copiez la clé et collez-la ici.',
+'Needed only once on this phone / PC, so expenses can be saved in your private repo.':'À faire une seule fois sur ce téléphone / PC, pour enregistrer les dépenses dans votre dépôt privé.',
+'Tap the button below (log in to GitHub if asked).':'Touchez le bouton ci-dessous (connectez-vous à GitHub si demandé).',
+'Token name: starpizz-expenses. Expiration: 1 year.':'Token name : starpizz-expenses. Expiration : 1 year.',
+'Repository access: Only select repositories → starpizz-sales-data.':'Repository access : Only select repositories → starpizz-sales-data.',
+'Repository permissions → Contents → Read and write.':'Repository permissions → Contents → Read and write.',
+'Generate token, copy the code (github_pat_…), paste it here, tap Connect.':'Generate token, copiez le code (github_pat_…), collez-le ici, touchez Connecter.',
+'Create the key on GitHub':'Créer la clé sur GitHub',
 'Paste the token (github_pat_…)':'Collez la clé (github_pat_…)','Connect':'Connecter','Repository':'Dépôt','Add an expense':'Ajouter une dépense','Amount (DA)':'Montant (DA)',
 'Note (supplier, item…)':'Note (fournisseur, article…)','Paid from the till':'Payé avec la caisse','Add':'Ajouter','Expenses by category':'Dépenses par catégorie',
 'Expenses by month':'Dépenses par mois','Total of the expenses entered each month.':'Total des dépenses saisies chaque mois.','Expenses in this period':'Dépenses sur la période',
