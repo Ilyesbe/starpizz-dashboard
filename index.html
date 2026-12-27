@@ -354,7 +354,7 @@ const FR={
 'lines read':'lignes lues','checked':'vérifiées','to check (orange)':'à vérifier (orange)','supplier balance adds up':'le solde du fournisseur est cohérent',
 'No lines found: enter the total, the photo is kept.':'Aucune ligne trouvée : entrez le total, la photo est gardée.','blurry photo: take it flat, close and in good light':'photo floue : à plat, de près, bonne lumière',
 'waiting to be sent (no internet). They will be sent automatically.':'en attente d’envoi (pas d’internet). Envoi automatique dès que possible.','versement on the invoice':'versement sur la facture','Preparing the photo…':'Préparation de la photo…',
-'versement':'versement','old balance printed on the invoice':'ancien solde imprimé sur la facture','not counted twice':'non compté deux fois','your balance matches the supplier':'votre solde correspond au fournisseur','supplier says you owe':'le fournisseur dit','the dashboard says':'le tableau dit',
+'versement':'versement','numbers unreadable: type them':'chiffres illisibles : tapez-les','This does not look like a supplier invoice (or the photo is too blurry). Enter supplier and total by hand: the photo is kept.':'Ce n’est pas une facture fournisseur (ou la photo est trop floue). Entrez fournisseur et total à la main : la photo est gardée.','old balance printed on the invoice':'ancien solde imprimé sur la facture','not counted twice':'non compté deux fois','your balance matches the supplier':'votre solde correspond au fournisseur','supplier says you owe':'le fournisseur dit','the dashboard says':'le tableau dit',
 'No internet: kept on this phone, it will be sent automatically.':'Pas d’internet : gardé sur ce téléphone, envoi automatique dès que possible.','Cleaning & hygiene':'Nettoyage & hygiène','Show every item from the menu (also those not bought yet)':'Afficher tous les articles du menu (aussi ceux pas encore achetés)','Frying oil':'Huile de friture','Sauces & spices':'Sauces & épices','Payment':'Versement',
 'Invoice / expense':'Facture / dépense','Payment to a supplier (versement)':'Versement à un fournisseur','Supplier (e.g. butcher)':'Fournisseur (ex. boucher)','Total to pay (DA)':'Net à payer (DA)',
 'Invoice lines (optional, to follow prices): item, quantity, price per unit.':'Lignes de la facture (facultatif, pour suivre les prix) : article, quantité, prix unitaire.','+ Add a line':'+ Ajouter une ligne',
@@ -724,7 +724,7 @@ function nums(line,merge=true){
   return out;
 }
 const TOT={net:/net\s*[aà]\s*pay|montant\s*total|total\s*(ttc|a\s*payer|general)|^\W*total\b/i,old:/ancien\s*solde|solde\s*pr[eé]c/i,pay:/versem|vers[eé]|acompte/i,rest:/reste\s*[aà]\s*pay|nouveau\s*sold|nouveau\s*soide|solde\s*actuel/i,ht:/total\s*ht/i};
-const SKIP=/\btotal|\bnet\s*[aà]|\bsold|\bsoide|versem|\breste\b|\bremise|paquets|articles|arr[eê]t[eé]|\bsomme\b|livreur|paiement|[eé]tabli|\bmerci|\bclient\b|\bt[eé]l\b|\bfax\b|adresse|\bpage\b|n[°o]\s*:|r[eé]f[eé]rence|d[eé]signation|quantit|\bprix\b|montant/i;
+const SKIP=/\bdate\b|\bsolide|pr[eé]c[eé]dent|nouveau|ancien|\bheure|\bcaisse|\bvendeur|\btotal|\bnet\s*[aà]|\bsold|\bsoide|versem|\breste\b|\bremise|paquets|articles|arr[eê]t[eé]|\bsomme\b|livreur|paiement|[eé]tabli|\bmerci|\bclient\b|\bt[eé]l\b|\bfax\b|adresse|\bpage\b|n[°o]\s*:|r[eé]f[eé]rence|d[eé]signation|quantit|\bprix\b|montant/i;
 function lastNum(line){const n=nums(line);return n.length?n[n.length-1].v:null;}
 function close(a,b){return Math.abs(a-b)<=Math.max(1.5,Math.abs(b)*0.012);}
 function parseLine(raw){
@@ -841,17 +841,25 @@ function scanFill(S){
   // supplier
   const sup=OCRP.matchSupplier(S.text,LEARN.fp);if(sup){const name=(EX.list.find(x=>supKey(x)===sup)||{}).supplier||sup;exPickSupplier(name,true);}
   // date (only if plausible: within the last 60 days)
+  const now0=new Date();$('#ex-date').value=new Date(now0.getTime()-now0.getTimezoneOffset()*60000).toISOString().slice(0,10);
   if(p.date){const d=new Date(p.date),now=new Date();if(d<=now&&now-d<60*864e5)$('#ex-date').value=p.date;}
+  if(!p.pay&&!sup)document.querySelector('input[name=expay][value=till]').checked=true;
   if(p.pay){const r=document.querySelector(`input[name=expay][value=${p.pay==='credit'?'credit':'cash'}]`);if(r)r.checked=true;}
   // lines
-  $('#ex-lines').replaceChildren();const names=knownItems();let nOk=0,nWarn=0;
+  $('#ex-lines').replaceChildren();const names=knownItems();let nOk=0,nWarn=0,nJunk=0;
   const allOk=p.sumOk;
-  p.lines.forEach(l=>{
-    const m=OCRP.matchItem(l.name,names,LEARN.alias);const item=m?m.item:l.name;
+  const junk=(l,m)=>{if(l.ok||m||allOk)return false;const n=l.name||'';const w4=(n.match(/[A-Za-zÀ-ÿ]{4,}/g)||[]).length,w3=(n.match(/[A-Za-zÀ-ÿ]{3,}/g)||[]).length;const bad=(n.match(/[^A-Za-zÀ-ÿ0-9 .,'\/()-]/g)||[]).length;
+    return w3<1||bad/Math.max(1,n.length)>0.08||n.length>40||(w4<2&&!(l.qty>0&&l.price>0));};
+  const kept=p.lines.map(l=>({l,m:OCRP.matchItem(l.name,names,LEARN.alias)})).filter(x=>{if(junk(x.l,x.m)){nJunk++;return false;}return true;});
+  const good=kept.filter(x=>x.l.ok||x.m).length;
+  const notInvoice=(kept.length===0&&nJunk>=4)||(nJunk>kept.length*2&&nJunk>=6)||(S.conf<50&&good===0&&kept.length>=3);
+  if(notInvoice){kept.length=0;}
+  kept.forEach(({l,m})=>{const item=m?m.item:l.name;
     const lp=m?lastPrice(m.item):null;let price=l.price,qty=l.qty,note='';let ok=l.ok||allOk;
     if(lp&&lp.p>0&&price&&Math.abs(price-lp.p)/lp.p<=0.01&&m)ok=true;
     if(lp&&lp.p>0){if(!price){price=r2(lp.p);note=tr('usual price');ok=false;}else if(Math.abs(price-lp.p)/lp.p>0.35){note=`${tr('read')} ${fmt(price)}, ${tr('usual')} ${fmt(lp.p)}`;price=r2(lp.p);ok=false;}}
     if(!m){ok=false;note=note||tr('unknown item: choose it once, it will be learned');}
+    if(!ok&&!allOk&&qty&&price&&!(lp&&price===r2(lp.p))&&(qty>200||(price<qty&&price<60)||(qty>100&&(ITEMS[item]||[])[1]!=='Chicken')||(((ITEMS[item]||[])[0]==='kg')&&price<150&&!['Vegetables','Bread & dough'].includes((ITEMS[item]||[])[1])))){qty=0;if(!lp)price=0;note=tr('numbers unreadable: type them');}
     if(!qty)ok=false;
     const row=exLineRow({item,qty:qty||'',unit:(lp&&lp.u)||(ITEMS[item]||[])[0]||'kg',price:price||''});
     row.dataset.ocr=OCRP.norm(l.name);row.classList.add(ok?'l-ok':'l-warn');if(note)row.querySelector('span.muted').title=note;
@@ -859,12 +867,13 @@ function scanFill(S){
   // category = where most of the money goes
   const cw={};exReadLines().forEach(l=>{const c=(ITEMS[l.item]||[])[1];if(c)cw[c]=(cw[c]||0)+(l.qty*l.price||1);});const topc=Object.entries(cw).sort((a,b)=>b[1]-a[1])[0];if(topc&&EXCATS.includes(topc[0]))$('#ex-cat').value=topc[0];
   // totals
-  const a=$('#ex-amt');if(p.carried){a.value=r2(p.sum);a.dataset.auto='';}else if(p.tot.net>0){a.value=r2(p.tot.net);a.dataset.auto='';}else exSum();
+  const a=$('#ex-amt');if(notInvoice){a.value='';a.dataset.auto='';}else if(p.carried){a.value=r2(p.sum);a.dataset.auto='';}else if(p.tot.net>0){a.value=r2(p.tot.net);a.dataset.auto='';}else exSum();
   exSum();
   const vb=$('#ex-vers');if(p.tot.pay>0){vb.classList.remove('hidden');$('#ex-vers-amt').textContent=fmt(p.tot.pay);$('#ex-vers-cb').checked=true;$('#ex-vers-cb').dataset.v=p.tot.pay;}else{vb.classList.add('hidden');$('#ex-vers-cb').checked=false;}
-  const parts=[`${p.lines.length} ${tr('lines read')}`,`${nOk} ${tr('checked')}`];if(nWarn)parts.push(`${nWarn} ${tr('to check (orange)')}`);
+  const parts=[`${kept.length} ${tr('lines read')}`,`${nOk} ${tr('checked')}`];if(nWarn)parts.push(`${nWarn} ${tr('to check (orange)')}`);
   let bal='';if(p.balanceOk)bal=' · ✓ '+tr('supplier balance adds up');if(p.carried)bal+=` · ${tr('old balance printed on the invoice')} (${fmt(p.carried)} DA) ${tr('not counted twice')}`;if(p.tot.rest!=null)SCAN.rest=p.tot.rest;
-  scanMsg((p.lines.length?parts.join(' · '):tr('No lines found: enter the total, the photo is kept.'))+bal+(S.conf<45?' · '+tr('blurry photo: take it flat, close and in good light'):''),p.lines.length&&!nWarn?'up':'');
+  if(notInvoice){scanMsg(tr('This does not look like a supplier invoice (or the photo is too blurry). Enter supplier and total by hand: the photo is kept.'),'down');}
+  else scanMsg((kept.length?parts.join(' · '):tr('No lines found: enter the total, the photo is kept.'))+bal+(S.conf<45?' · '+tr('blurry photo: take it flat, close and in good light'):''),p.lines.length&&!nWarn?'up':'');
   // photo is attached to the entry
   try{const dt=new DataTransfer();dt.items.add(S.file);$('#ex-photo').files=dt.files;}catch(e){}$('#ex-photo-l').textContent='Photo ready ✓';i18nApply($('#ex-photo-l').parentNode);
   i18nApply($('#ex-form'));
