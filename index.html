@@ -683,6 +683,9 @@ const ghRepo=()=>{if(D&&D.gh&&D.gh.repo)return D.gh.repo;try{return localStorage
 const ghTok=()=>{if(D&&D.gh&&D.gh.token&&!EX.embeddedBad)return D.gh.token;try{return localStorage.getItem(EXTOK)||'';}catch(e){return '';}};
 const u8b64=str=>{const b=new TextEncoder().encode(str);let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode(...b.subarray(i,i+0x8000));return btoa(s);};
 const b64u8=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g,'')),c=>c.charCodeAt(0)));
+let GHQ=Promise.resolve();
+function ghPutQ(url,tok,body){const run=()=>fetch(url,{method:'PUT',headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json','Content-Type':'application/json'},body});const p=GHQ.then(run,run);GHQ=p.catch(()=>{});return p;}
+const ghWait=ms=>new Promise(r=>setTimeout(r,ms));
 async function ghGet(tok,repo){
   const r=await fetch(`https://api.github.com/repos/${repo}/contents/${EXPATH}?t=${Date.now()}`,{headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'},cache:'no-store'});
   if(r.status===404)return {list:[],sha:null};
@@ -691,7 +694,7 @@ async function ghGet(tok,repo){
 }
 async function ghPut(tok,repo,list,sha,msg){
   const body={message:msg,content:u8b64(JSON.stringify({expenses:list},null,1))};if(sha)body.sha=sha;
-  const r=await fetch(`https://api.github.com/repos/${repo}/contents/${EXPATH}`,{method:'PUT',headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify(body)});
+  const r=await ghPutQ(`https://api.github.com/repos/${repo}/contents/${EXPATH}`,tok,JSON.stringify(body));
   if(r.status===409||r.status===422)return null; // someone else saved first
   if(!r.ok)throw new Error('GitHub '+r.status);
   return (await r.json()).content.sha;
@@ -699,10 +702,11 @@ async function ghPut(tok,repo,list,sha,msg){
 // apply an operation and save; on conflict re-read and re-apply
 async function exSave(op,msg){
   const tok=ghTok(),repo=ghRepo();
-  for(let k=0;k<4;k++){
+  for(let k=0;k<6;k++){
     const cur=await ghGet(tok,repo);const next=op(cur.list.slice());
     const sha=await ghPut(tok,repo,next,cur.sha,msg);
     if(sha){EX.list=next;EX.sha=sha;EX.loaded=true;return;}
+    await ghWait(600*(k+1));
   }
   throw new Error('conflict');
 }
@@ -802,13 +806,13 @@ const LEARNPATH='learn.json',QKEY='sp_ex_queue';
 async function ghGetJ(path){const r=await fetch(`https://api.github.com/repos/${ghRepo()}/contents/${path}?t=${Date.now()}`,{headers:{Authorization:'Bearer '+ghTok(),Accept:'application/vnd.github+json'},cache:'no-store'});
   if(r.status===404)return {obj:null,sha:null};if(!r.ok)throw new Error('GitHub '+r.status);const j=await r.json();return {obj:JSON.parse(b64u8(j.content)),sha:j.sha};}
 async function ghPutJ(path,obj,sha,msg){const body={message:msg,content:u8b64(JSON.stringify(obj,null,1))};if(sha)body.sha=sha;
-  const r=await fetch(`https://api.github.com/repos/${ghRepo()}/contents/${path}`,{method:'PUT',headers:{Authorization:'Bearer '+ghTok(),Accept:'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify(body)});
+  const r=await ghPutQ(`https://api.github.com/repos/${ghRepo()}/contents/${path}`,ghTok(),JSON.stringify(body));
   if(r.status===409||r.status===422)return null;if(!r.ok)throw new Error('GitHub '+r.status);return (await r.json()).content.sha;}
 async function learnLoad(){try{const g=await ghGetJ(LEARNPATH);if(g.obj){LEARN={alias:{},fp:{},...g.obj};LEARNSHA=g.sha;}}catch(e){}}
 async function learnSave(add){
   for(let k=0;k<4;k++){const g=await ghGetJ(LEARNPATH);const cur={alias:{},fp:{},...(g.obj||{})};
     Object.assign(cur.alias,add.alias||{});for(const[s,w]of Object.entries(add.fp||{}))cur.fp[s]=[...new Set([...(cur.fp[s]||[]),...w])].slice(-150);
-    const sha=await ghPutJ(LEARNPATH,cur,g.sha,'Learn invoice words');if(sha){LEARN=cur;LEARNSHA=sha;return;}}
+    const sha=await ghPutJ(LEARNPATH,cur,g.sha,'Learn invoice words');if(sha){LEARN=cur;LEARNSHA=sha;return;}await ghWait(600*(k+1));}
 }
 async function ocrWorker(onp){
   if(OCRW)return OCRW;const base=new URL('ocr/',location.href).href;
@@ -1101,8 +1105,11 @@ async function shrinkPhoto(file){
   const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.72));const buf=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<buf.length;i+=0x8000)s+=String.fromCharCode(...buf.subarray(i,i+0x8000));return btoa(s);
 }
 async function ghPutFile(path,b64,msg){
-  const r=await fetch(`https://api.github.com/repos/${ghRepo()}/contents/${path}`,{method:'PUT',headers:{Authorization:'Bearer '+ghTok(),Accept:'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify({message:msg,content:b64})});
-  if(!r.ok)throw new Error('GitHub '+r.status);
+  const body=JSON.stringify({message:msg,content:b64});
+  for(let k=0;k<5;k++){const r=await ghPutQ(`https://api.github.com/repos/${ghRepo()}/contents/${path}`,ghTok(),body);
+    if(r.ok||r.status===422)return; // 422: this photo is already there
+    if(r.status!==409)throw new Error('GitHub '+r.status);await ghWait(700*(k+1));}
+  throw new Error('GitHub 409');
 }
 async function exShowPhoto(path){
   const v=$('#ex-view'),img=$('#ex-img');img.removeAttribute('src');$('#ex-vmsg').textContent=tr('Loading…');v.style.display='flex';
@@ -1174,11 +1181,11 @@ function exInit(){
     try{
       const f=$('#ex-photo').files[0]||(SCAN&&SCAN.file);
       if(f){$('#ex-msg').textContent=tr('Preparing the photo…');photoB64=await shrinkPhoto(f);it.photo=`photos/${it.date.slice(0,7)}/${it.date}_${it.id}.jpg`;}
-      if(kind==='buy')scanLearnFromForm(sup);
       try{
         if(photoB64){$('#ex-msg').textContent=tr('Sending the photo…');await ghPutFile(it.photo,photoB64,`Photo ${it.date} ${sup}`);}
         $('#ex-msg').textContent=tr('Saving…');
         await exSave(l=>{l.push(it);if(vers)l.push(vers);return l;},`${kind==='pay'?'Payment':'Invoice'} ${it.date} ${it.amount} DA ${sup||it.category}`);
+        if(kind==='buy')try{scanLearnFromForm(sup);}catch(e){}
         let msg=tr('Saved.')+` ${sup} ${fmt(it.amount)} DA`+(vers?` + ${tr('versement')} ${fmt(vers.amount)} DA`:'');
         if(rest!=null&&sup){const o=exOwed().find(o=>o.name.toLowerCase()===sup.toLowerCase());const mine=o?o.owed:0;
           msg+=Math.abs(mine-rest)<=2?` · ✓ ${tr('your balance matches the supplier')} (${fmt(rest)} DA)`:` · ⚠ ${tr('supplier says you owe')} ${fmt(rest)} DA, ${tr('the dashboard says')} ${fmt(mine)} DA`;}
