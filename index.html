@@ -963,8 +963,8 @@ let qBusy=false;
 async function exFlush(){
   if(qBusy||!ghTok())return;let q=qGet();if(!q.length)return;qBusy=true;
   try{while(q.length){const job=q[0];
-      if(job.photoB64&&!job.done){await ghPutFile(job.it.photo,job.photoB64,`Photo ${job.it.date} ${job.it.supplier||''}`);job.done=true;}
-      await exSave(l=>{if(!l.some(x=>x.id===job.it.id))l.push(job.it);if(job.vers&&!l.some(x=>x.id===job.vers.id))l.push(job.vers);return l;},`Invoice ${job.it.date} ${job.it.amount} DA ${job.it.supplier||''}`);
+      if(!job.saved){await exSave(l=>{if(!l.some(x=>x.id===job.it.id))l.push(job.it);if(job.vers&&!l.some(x=>x.id===job.vers.id))l.push(job.vers);return l;},`Invoice ${job.it.date} ${job.it.amount} DA ${job.it.supplier||''}`);job.saved=true;qSet(q);}
+      if(job.photoB64){await ghPutFile(job.it.photo,job.photoB64,`Photo ${job.it.date} ${job.it.supplier||''}`);}
       q.shift();qSet(q);}
     exLists();render();
   }catch(e){}qBusy=false;exQueueUI();
@@ -1182,7 +1182,6 @@ function exInit(){
       const f=$('#ex-photo').files[0]||(SCAN&&SCAN.file);
       if(f){$('#ex-msg').textContent=tr('Preparing the photo…');photoB64=await shrinkPhoto(f);it.photo=`photos/${it.date.slice(0,7)}/${it.date}_${it.id}.jpg`;}
       try{
-        if(photoB64){$('#ex-msg').textContent=tr('Sending the photo…');await ghPutFile(it.photo,photoB64,`Photo ${it.date} ${sup}`);}
         $('#ex-msg').textContent=tr('Saving…');
         await exSave(l=>{l.push(it);if(vers)l.push(vers);return l;},`${kind==='pay'?'Payment':'Invoice'} ${it.date} ${it.amount} DA ${sup||it.category}`);
         if(kind==='buy')try{scanLearnFromForm(sup);}catch(e){}
@@ -1190,6 +1189,8 @@ function exInit(){
         if(rest!=null&&sup){const o=exOwed().find(o=>o.name.toLowerCase()===sup.toLowerCase());const mine=o?o.owed:0;
           msg+=Math.abs(mine-rest)<=2?` · ✓ ${tr('your balance matches the supplier')} (${fmt(rest)} DA)`:` · ⚠ ${tr('supplier says you owe')} ${fmt(rest)} DA, ${tr('the dashboard says')} ${fmt(mine)} DA`;}
         exReset();$('#ex-msg').textContent=msg;
+        // the photo is only a copy of the paper: it goes after the data, in the background, and retries by itself
+        if(photoB64)ghPutFile(it.photo,photoB64,`Photo ${it.date} ${sup}`).catch(()=>{const q=qGet();q.push({it,vers,photoB64,saved:true});try{qSet(q);}catch(e){}});
       }catch(net){
         if(!/GitHub 4/.test(net.message)){const q=qGet();q.push({it,vers,photoB64});qSet(q);exReset();$('#ex-msg').textContent=tr('No internet: kept on this phone, it will be sent automatically.');}
         else throw net;
