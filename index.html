@@ -59,6 +59,10 @@ button.primary{background:var(--c1);color:#fff;border-color:var(--c1);padding:8p
 .exl.l-ok{border-left:4px solid var(--ok);padding-left:6px}.exl.l-warn{border-left:4px solid var(--c3);padding-left:6px}
 .exl .lnote{flex-basis:100%;color:var(--c3)}
 @media (max-width:640px){.exl{display:grid!important;grid-template-columns:1fr 1fr 1.3fr 1fr 40px;gap:6px!important;align-items:center}.exl>input:first-child,.exl .lnote{grid-column:1/-1}.exl>*{width:auto!important;min-width:0!important}.exl>span.muted{font-size:11px}.scanbtn{width:100%;justify-content:center}}
+.scan2{display:flex;gap:8px;flex-wrap:wrap}
+.scanbtn.alt{background:var(--panel);color:var(--fg);border:1px solid var(--line)}
+.scanhint{margin-top:6px}.m-only{display:none}
+.savebar{margin:10px 0 0}
 .hdr{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #lock{font-size:12px;padding:4px 10px}
 .remember{display:flex;gap:6px;align-items:center;justify-content:center;font-size:13px;margin:0 0 12px}
@@ -96,6 +100,35 @@ button.primary{background:var(--c1);color:#fff;border-color:var(--c1);padding:8p
   td.wrapc{white-space:normal;min-width:120px}
   .chart{min-height:170px}
   .chart text{font-size:10px}
+  /* expenses: the screen used every day */
+  #t-exp input,#t-exp select{font-size:16px}
+  .m-only{display:inline}
+  .scan2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .scan2 .scanbtn{flex-direction:column;gap:4px;padding:16px 8px;font-size:15px;text-align:center;min-height:88px}
+  .scanhint{text-align:center;font-size:11px}
+  .seg2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .seg2 .chip,.seg3 .chip{justify-content:center;text-align:center;padding:10px 6px;font-size:13px;line-height:1.2;min-height:48px}
+  .seg2 .chip:has(input:checked),.seg3 .chip:has(input:checked){border-color:var(--c1);background:color-mix(in srgb,var(--c1) 12%,var(--panel));font-weight:600}
+  .seg2 input,.seg3 input{display:none}
+  .seg3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+  .seg3>.muted{grid-column:1/-1;margin-bottom:-2px}
+  .ex-pay .seg3{grid-template-columns:1fr 1fr}
+  .exhead{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .exhead #ex-sup{grid-column:1/-1;grid-row:1}
+  .exhead>*{width:100%;min-width:0}
+  #ex-supchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:4px -12px;padding:0 12px}
+  #ex-supchips::-webkit-scrollbar{display:none}
+  #ex-supchips>*{flex:0 0 auto}
+  .examt #ex-amt{width:100%!important;font-size:22px;font-weight:700;text-align:center;min-height:54px}
+  .examt #ex-sum{flex-basis:100%;text-align:center}
+  .exnote{display:grid;grid-template-columns:1fr auto;gap:6px}
+  .savebar{position:sticky;bottom:0;z-index:15;margin:10px -12px -12px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);border-radius:0 0 12px 12px}
+  .savebar button{width:100%;min-height:54px;font-size:18px;font-weight:700;border-radius:12px}
+  #ex-addline{width:100%;border-style:dashed}
+  .scanbox{flex-direction:row}
+  .scanbox .bar{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .scanbox .bar button{padding:6px 4px;font-size:13px}
+  .scanbtn{font-size:16px}
 }
 </style>
 </head>
@@ -116,7 +149,7 @@ button.primary{background:var(--c1);color:#fff;border-color:var(--c1);padding:8p
     <p class="muted" id="sub"></p>
   </header>
   <nav class="tabs" id="tabs">
-    <button data-t="day" aria-selected="true">Day</button><button data-t="ov" aria-selected="false">Overview</button><button data-t="time">Rush hours</button><button data-t="prod">Products</button><button data-t="menu">Menu</button><button data-t="price">Prices</button><button data-t="cash">Discounts &amp; cash</button><button data-t="exp">Expenses</button>
+    <button data-t="day" aria-selected="true">Day</button><button data-t="exp">Expenses</button><button data-t="ov" aria-selected="false">Overview</button><button data-t="time">Rush hours</button><button data-t="prod">Products</button><button data-t="menu">Menu</button><button data-t="price">Prices</button><button data-t="cash">Discounts &amp; cash</button>
   </nav>
   <div class="bar" id="pbar">
     <label>From <select id="from"></select></label>
@@ -203,44 +236,47 @@ button.primary{background:var(--c1);color:#fff;border-color:var(--c1);padding:8p
     </div>
     <div id="exp-main" class="hidden">
       <div class="card" style="margin-bottom:12px">
-        <div class="bar" style="margin-top:0"><h3 style="margin:0">Add</h3>
-          <label class="chip"><input type="radio" name="exk" value="buy" checked> Invoice / expense</label>
-          <label class="chip"><input type="radio" name="exk" value="pay"> Payment to a supplier (versement)</label></div>
+        <div class="bar seg2" style="margin-top:0"><h3 style="margin:0" class="m-hide">Add</h3>
+          <label class="chip"><input type="radio" name="exk" value="buy" checked> <span>Invoice / expense</span></label>
+          <label class="chip"><input type="radio" name="exk" value="pay"> <span>Payment to a supplier (versement)</span></label></div>
         <div class="ex-buy-only" id="scan-row" style="margin:6px 0 10px">
-          <label class="scanbtn">📷 <span>Scan an invoice</span><input type="file" id="scan-file" accept="image/*" style="display:none"></label>
-          <span class="muted" style="margin-left:8px">Photo flat, close, good light. The phone reads it: you only check and save.</span>
+          <div class="scan2">
+            <label class="scanbtn">📷 <span>Take a photo</span><input type="file" id="scan-cam" accept="image/*" capture="environment" style="display:none"></label>
+            <label class="scanbtn alt">🖼️ <span>From gallery</span><input type="file" id="scan-file" accept="image/*" style="display:none"></label>
+          </div>
+          <div class="muted scanhint">Invoice flat, close, good light. It is read for you: check and save.</div>
         </div>
         <div id="scan-box" class="hidden scanbox"><img id="scan-thumb" alt=""><div style="flex:1;min-width:0"><div id="scan-msg" class="muted"></div>
           <div class="bar" style="margin:6px 0 0"><button type="button" id="scan-rot">↻ Turn and read again</button><button type="button" id="scan-clear">✕ Clear</button></div></div></div>
         <div id="ex-queue" class="hidden muted" style="margin:6px 0;color:var(--c3)"></div>
         <form id="ex-form" autocomplete="off">
           <div class="bar" id="ex-supchips"></div>
-          <div class="bar">
+          <div class="bar exhead">
             <input type="date" id="ex-date" required aria-label="Date">
             <input id="ex-sup" list="ex-sups" placeholder="Supplier (e.g. butcher)" style="flex:1 1 170px">
             <select id="ex-cat" class="ex-buy" aria-label="Category"></select>
           </div>
           <div class="ex-buy" style="margin:4px 0 8px">
-            <div class="muted" style="margin-bottom:4px">Invoice lines (optional, to follow prices): item, quantity, price per unit.</div>
+            <div class="muted" style="margin-bottom:4px"><b class="m-only">Lines</b><span class="m-hide">Invoice lines (optional, to follow prices): item, quantity, price per unit.</span></div>
             <div id="ex-lines"></div>
             <button type="button" id="ex-addline">+ Add a line</button>
           </div>
-          <div class="bar">
+          <div class="bar examt">
             <input type="number" id="ex-amt" placeholder="Total to pay (DA)" min="0" step="any" inputmode="decimal" required style="width:170px;font-weight:600">
             <span class="muted" id="ex-sum"></span>
           </div>
           <label id="ex-vers" class="hidden chip" style="margin:0 0 6px"><input type="checkbox" id="ex-vers-cb"> <span>Also record the versement printed on the invoice:</span> <b id="ex-vers-amt"></b> DA</label>
-          <div class="bar">
+          <div class="bar seg3">
             <span class="muted">Paid with:</span>
             <label class="chip"><input type="radio" name="expay" value="till" checked> Cash from the till</label>
             <label class="chip"><input type="radio" name="expay" value="cash"> Other cash</label>
             <label class="chip ex-buy"><input type="radio" name="expay" value="credit"> On credit (à terme)</label>
           </div>
-          <div class="bar">
+          <div class="bar exnote">
             <input id="ex-note" placeholder="Note" style="flex:1 1 180px">
             <label class="chip" style="cursor:pointer">📷 <span id="ex-photo-l">Invoice photo</span><input type="file" id="ex-photo" accept="image/*" style="display:none"></label>
-            <button type="submit" id="ex-add" class="primary">Save</button>
           </div>
+          <div class="savebar"><button type="submit" id="ex-add" class="primary">Save</button></div>
         </form>
         <p class="muted" id="ex-msg"></p>
         <datalist id="ex-sups"></datalist><datalist id="ex-items"></datalist>
@@ -357,7 +393,7 @@ const FR={
 'versement':'versement','Use the lines total':'Utiliser le total des lignes','the gap of':'l’écart de','is an old balance':'est un ancien solde','old balance on invoice':'ancien solde sur la facture','AI is reading the invoice… (a few seconds)':'L’IA lit la facture… (quelques secondes)','AI not available, using the offline reader…':'IA indisponible, lecture hors ligne…','AI':'IA',
 'price changed':'prix changé','before':'avant','new item (kept as printed)':'nouvel article (gardé tel qu’imprimé)','lines = invoice total':'lignes = total de la facture','lines do not add up to the total':'les lignes ne font pas le total','numbers unreadable: type them':'chiffres illisibles : tapez-les','This does not look like a supplier invoice (or the photo is too blurry). Enter supplier and total by hand: the photo is kept.':'Ce n’est pas une facture fournisseur (ou la photo est trop floue). Entrez fournisseur et total à la main : la photo est gardée.','old balance printed on the invoice':'ancien solde imprimé sur la facture','not counted twice':'non compté deux fois','your balance matches the supplier':'votre solde correspond au fournisseur','supplier says you owe':'le fournisseur dit','the dashboard says':'le tableau dit',
 'No internet: kept on this phone, it will be sent automatically.':'Pas d’internet : gardé sur ce téléphone, envoi automatique dès que possible.','Cleaning & hygiene':'Nettoyage & hygiène','Show every item from the menu (also those not bought yet)':'Afficher tous les articles du menu (aussi ceux pas encore achetés)','Frying oil':'Huile de friture','Sauces & spices':'Sauces & épices','Payment':'Versement',
-'Invoice / expense':'Facture / dépense','Payment to a supplier (versement)':'Versement à un fournisseur','Supplier (e.g. butcher)':'Fournisseur (ex. boucher)','Total to pay (DA)':'Net à payer (DA)',
+'Invoice / expense':'Facture / dépense','Take a photo':'Prendre une photo','From gallery':'Depuis la galerie','Invoice flat, close, good light. It is read for you: check and save.':'Facture à plat, de près, bonne lumière. Elle est lue pour vous : vérifiez et enregistrez.','Payment to a supplier (versement)':'Versement à un fournisseur','Supplier (e.g. butcher)':'Fournisseur (ex. boucher)','Total to pay (DA)':'Net à payer (DA)',
 'Invoice lines (optional, to follow prices): item, quantity, price per unit.':'Lignes de la facture (facultatif, pour suivre les prix) : article, quantité, prix unitaire.','+ Add a line':'+ Ajouter une ligne',
 'Item':'Article','Qty':'Qté','Unit':'Unité','Price / unit':'Prix unitaire','Remove':'Retirer','piece':'pièce','pack':'paquet','box':'carton','Lines total':'Total des lignes','difference':'écart',
 'Paid with:':'Payé avec :','Cash from the till':'Espèces de la caisse','Other cash':'Autres espèces','On credit (à terme)':'À terme (crédit)','On credit':'À terme','Invoice photo':'Photo facture','Photo ready ✓':'Photo prête ✓',
@@ -523,7 +559,8 @@ function start(data){
   $('#from').onchange=()=>{state.from=$('#from').value;if(state.from>state.to){state.to=state.from;$('#to').value=state.to;}render();};
   $('#to').onchange=()=>{state.to=$('#to').value;if(state.to<state.from){state.from=state.to;$('#from').value=state.from;}render();};
   document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const q=b.dataset.q;state.to=last;state.from=q==='all'?months[0]:q==='ytd'?last.slice(0,4)+'-01':months[Math.max(0,months.indexOf(last)-11)];$('#from').value=state.from;$('#to').value=state.to;render();});
-  document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{state.tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('section[id^=t-]').forEach(s=>s.classList.toggle('hidden',s.id!=='t-'+state.tab));render();});
+  document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{state.tab=b.dataset.t;try{localStorage.setItem('sp_tab',state.tab);}catch(e){}b.scrollIntoView({inline:'nearest',block:'nearest'});document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('section[id^=t-]').forEach(s=>s.classList.toggle('hidden',s.id!=='t-'+state.tab));render();});
+  try{const lt=localStorage.getItem('sp_tab');const tb=lt&&document.querySelector(`#tabs button[data-t="${lt}"]`);if(tb&&lt!=='day')setTimeout(()=>tb.click(),0);}catch(e){}
   const cats=[...new Set(P.map(p=>p.cat))].sort();$('#catf').append(...cats.map(c=>new Option(c,c)));
   $('#secf').append(...[...new Set(D.menu.map(m=>m[0]))].map(s=>new Option(s,s)));
   const pp=$('#pp');const tot={};D.pmonth.forEach(r=>tot[r[1]]=(tot[r[1]]||0)+r[3]);
@@ -1198,7 +1235,7 @@ function exInit(){
       exLists();render();}
     catch(x){$('#ex-msg').textContent=tr('Not saved: check your internet connection and try again.')+' ('+x.message+')';}
     EX.busy=false;$('#ex-add').disabled=false;});
-  $('#scan-file').addEventListener('change',()=>{const f=$('#scan-file').files[0];if(f)scanFile(f);});
+  ['#scan-file','#scan-cam'].forEach(q=>$(q).addEventListener('change',e=>{const f=e.target.files[0];if(f)scanFile(f);e.target.value='';}));
   $('#scan-rot').onclick=()=>{if(SCAN)scanFile(SCAN.file,(SCAN.rot+90)%360);};
   $('#scan-clear').onclick=()=>exReset();
   $('#ex-refresh').onclick=async()=>{await exLoad();exLists();render();};
