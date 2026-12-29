@@ -393,7 +393,7 @@ const FR={
 'versement':'versement','Use the lines total':'Utiliser le total des lignes','the gap of':'l’écart de','is an old balance':'est un ancien solde','old balance on invoice':'ancien solde sur la facture','AI is reading the invoice… (a few seconds)':'L’IA lit la facture… (quelques secondes)','AI not available, using the offline reader…':'IA indisponible, lecture hors ligne…','AI':'IA',
 'price changed':'prix changé','before':'avant','new item (kept as printed)':'nouvel article (gardé tel qu’imprimé)','lines = invoice total':'lignes = total de la facture','lines do not add up to the total':'les lignes ne font pas le total','numbers unreadable: type them':'chiffres illisibles : tapez-les','This does not look like a supplier invoice (or the photo is too blurry). Enter supplier and total by hand: the photo is kept.':'Ce n’est pas une facture fournisseur (ou la photo est trop floue). Entrez fournisseur et total à la main : la photo est gardée.','old balance printed on the invoice':'ancien solde imprimé sur la facture','not counted twice':'non compté deux fois','your balance matches the supplier':'votre solde correspond au fournisseur','supplier says you owe':'le fournisseur dit','the dashboard says':'le tableau dit',
 'No internet: kept on this phone, it will be sent automatically.':'Pas d’internet : gardé sur ce téléphone, envoi automatique dès que possible.','Cleaning & hygiene':'Nettoyage & hygiène','Show every item from the menu (also those not bought yet)':'Afficher tous les articles du menu (aussi ceux pas encore achetés)','Frying oil':'Huile de friture','Sauces & spices':'Sauces & épices','Payment':'Versement',
-'Invoice / expense':'Facture / dépense','Take a photo':'Prendre une photo','From gallery':'Depuis la galerie','Invoice flat, close, good light. It is read for you: check and save.':'Facture à plat, de près, bonne lumière. Elle est lue pour vous : vérifiez et enregistrez.','Payment to a supplier (versement)':'Versement à un fournisseur','Supplier (e.g. butcher)':'Fournisseur (ex. boucher)','Total to pay (DA)':'Net à payer (DA)',
+'Invoice / expense':'Facture / dépense','Already saved?':'Déjà enregistrée ?','Save anyway':'Enregistrer quand même','This invoice looks already saved. Tap again only if it is a different one.':'Cette facture semble déjà enregistrée. Touchez encore seulement si c’est une autre facture.','Take a photo':'Prendre une photo','From gallery':'Depuis la galerie','Invoice flat, close, good light. It is read for you: check and save.':'Facture à plat, de près, bonne lumière. Elle est lue pour vous : vérifiez et enregistrez.','Payment to a supplier (versement)':'Versement à un fournisseur','Supplier (e.g. butcher)':'Fournisseur (ex. boucher)','Total to pay (DA)':'Net à payer (DA)',
 'Invoice lines (optional, to follow prices): item, quantity, price per unit.':'Lignes de la facture (facultatif, pour suivre les prix) : article, quantité, prix unitaire.','+ Add a line':'+ Ajouter une ligne',
 'Item':'Article','Qty':'Qté','Unit':'Unité','Price / unit':'Prix unitaire','Remove':'Retirer','piece':'pièce','pack':'paquet','box':'carton','Lines total':'Total des lignes','difference':'écart',
 'Paid with:':'Payé avec :','Cash from the till':'Espèces de la caisse','Other cash':'Autres espèces','On credit (à terme)':'À terme (crédit)','On credit':'À terme','Invoice photo':'Photo facture','Photo ready ✓':'Photo prête ✓',
@@ -877,7 +877,7 @@ async function aiRead(file){
   const prompt=`You read a supplier invoice or delivery note (bon de livraison) photographed in a restaurant in Algeria (amounts in DA, French). The photo may be rotated, curved or blurry.
 The CUSTOMER is the restaurant itself (STARPIZZ / Star Pizza / Pizzeria Star Pizza, Choupot Houari): never return it as the supplier. The supplier is the company that issued the document (header, logo or stamp).
 Return ONLY JSON with this shape:
-{"is_invoice":true,"supplier":"name printed or stamped, else null","date":"YYYY-MM-DD or null","payment":"cash|credit|null (Espèce=cash, À terme=credit)",
+{"is_invoice":true,"supplier":"name printed or stamped, else null","number":"invoice / bon de livraison number as printed, else null","date":"YYYY-MM-DD or null","payment":"cash|credit|null (Espèce=cash, À terme=credit)",
  "lines":[{"name":"product as printed","item":"closest name from KNOWN ITEMS if it is the same product, else null","qty":0,"unit":"kg|L|piece|pack|box","unit_price":0,"amount":0}],
  "total":0,"previous_balance":null,"payment_made":null,"new_balance":null}
 Rules: numbers as plain numbers (1 300,50 -> 1300.5). qty is the Quantité column (weights like 1,955 or 1.155 = 1.155 kg, keep all 3 decimals; never swap quantity and price). unit_price = Prix unitaire, amount = Montant.
@@ -906,7 +906,7 @@ function aiToParse(o){
   // an old balance printed as a line is not a purchase
   let carried=0;for(let i=lines.length-1;i>=0;i--){if(/reste|solde|ancien|report|cr[eé]dit ant/i.test(lines[i].name)){carried+=lines[i].total||0;lines.splice(i,1);}}
   const tot={net:num(o.total),old:num(o.previous_balance),pay:num(o.payment_made),rest:num(o.new_balance)};Object.keys(tot).forEach(k=>{if(tot[k]==null||isNaN(tot[k]))delete tot[k];});
-  const res={lines,tot,date:o.date&&/^\d{4}-\d\d-\d\d$/.test(o.date)?o.date:null,pay:o.payment==='credit'?'credit':o.payment==='cash'?'cash':null,supplier:o.supplier||null,ai:true,notInvoice:o.is_invoice===false,model:o._model};
+  const res={lines,tot,date:o.date&&/^\d{4}-\d\d-\d\d$/.test(o.date)?o.date:null,pay:o.payment==='credit'?'credit':o.payment==='cash'?'cash':null,supplier:o.supplier||null,no:o.number?String(o.number).trim().slice(0,40):null,ai:true,notInvoice:o.is_invoice===false,model:o._model};
   const sum=lines.reduce((a,l)=>a+(l.total||0),0);res.sum=sum;if(tot.net!=null)res.sumOk=close(sum,tot.net);
   if(carried>0&&tot.net!=null&&close(sum+carried,tot.net)){res.carried=carried;res.sumOk=true;}
   if(tot.net!=null&&tot.old!=null&&tot.pay!=null&&tot.rest!=null)res.balanceOk=close(tot.old+tot.net-tot.pay,tot.rest);
@@ -983,6 +983,9 @@ function scanFill(S){
     if(sum>0&&gap>1){const b=el('button',{type:'button',class:'gapbtn',style:'margin-top:6px'},`${tr('Use the lines total')} (${fmt(sum)} DA): ${tr('the gap of')} ${fmt(gap)} DA ${tr('is an old balance')}`);
       b.onclick=()=>{$('#ex-amt').value=r2(sum);$('#ex-amt').dataset.auto='';exSum();b.remove();$('#ex-note').value=($('#ex-note').value+` ${tr('old balance on invoice')}: ${fmt(gap)} DA`).trim();};
       $('#scan-msg').after(b);}}
+  // already saved?
+  if(!notInvoice){const am=parseFloat($('#ex-amt').value);if(am>0){const d=exDup({kind:'buy',id:'',date:$('#ex-date').value,amount:am,supplier:$('#ex-sup').value.trim(),no:p.no});
+    if(d)$('#scan-msg').prepend(el('b',{style:'color:var(--bad)'},exDupText(d)),el('br'));}}
   // photo is attached to the entry
   try{const dt=new DataTransfer();dt.items.add(S.file);$('#ex-photo').files=dt.files;}catch(e){}$('#ex-photo-l').textContent='Photo ready ✓';i18nApply($('#ex-photo-l').parentNode);
   i18nApply($('#ex-form'));
@@ -1188,7 +1191,17 @@ function exLists(){
   const items=[...new Set([...Object.keys(ITEMS),...EX.list.flatMap(x=>exLinesOf(x).map(l=>l.item.trim()))])].sort((a,b)=>a.localeCompare(b,'fr'));
   $('#ex-items').replaceChildren(...items.map(x=>el('option',{value:x,label:ITEMS[x]?tr(ITEMS[x][1]):''})));
 }
-function exReset(){SCAN=null;$('#scan-box').classList.add('hidden');$('#ex-vers').classList.add('hidden');$('#ex-vers-cb').checked=false;$('#scan-file').value='';['#ex-amt','#ex-note','#ex-sup'].forEach(q=>$(q).value='');$('#ex-amt').dataset.auto='';$('#ex-lines').replaceChildren();$('#ex-photo').value='';$('#ex-photo-l').textContent='Invoice photo';i18nApply($('#ex-photo-l').parentNode);$('#ex-sum').textContent='';
+// same invoice saved twice? same number, or same supplier + same amount within 3 days
+function exDup(it){
+  const nn=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^0+/,''),sk=v=>String(v||'').trim().toLowerCase();
+  const t=Date.parse(it.date),all=[...EX.list,...qGet().filter(j=>!j.saved).map(j=>j.it)];
+  return all.find(x=>x.kind===it.kind&&x.id!==it.id&&(
+    (it.no&&x.no&&nn(it.no)===nn(x.no)&&(!it.supplier||!x.supplier||sk(it.supplier)===sk(x.supplier)))||
+    (Math.abs((x.amount||0)-it.amount)<=1&&Math.abs(Date.parse(x.date)-t)<=3*864e5&&(!it.supplier||!x.supplier||sk(it.supplier)===sk(x.supplier)))))||null;
+}
+function exDupText(d){return `⚠ ${tr('Already saved?')} ${d.date} · ${d.supplier||tr(d.category||'')} · ${fmt(d.amount)} DA${d.no?' · N° '+d.no:''}`;}
+function exUnarm(){const b=$('#ex-add');if(b.dataset.force){b.dataset.force='';b.textContent=tr('Save');}}
+function exReset(){exUnarm();SCAN=null;$('#scan-box').classList.add('hidden');$('#ex-vers').classList.add('hidden');$('#ex-vers-cb').checked=false;$('#scan-file').value='';['#ex-amt','#ex-note','#ex-sup'].forEach(q=>$(q).value='');$('#ex-amt').dataset.auto='';$('#ex-lines').replaceChildren();$('#ex-photo').value='';$('#ex-photo-l').textContent='Invoice photo';i18nApply($('#ex-photo-l').parentNode);$('#ex-sum').textContent='';
   document.querySelectorAll('#ex-supchips button').forEach(b=>b.setAttribute('aria-pressed','false'));}
 function exInit(){
   $('#ex-cat').replaceChildren(...EXCATS.map(x=>new Option(x,x)));
@@ -1204,12 +1217,18 @@ function exInit(){
   $('#ex-addline').onclick=()=>exLineRow().querySelector('input').focus();
   $('#ex-photo').addEventListener('change',()=>{const f=$('#ex-photo').files[0];$('#ex-photo-l').textContent=f?'Photo ready ✓':'Invoice photo';i18nApply($('#ex-photo-l').parentNode);});
   $('#ex-view').onclick=()=>{$('#ex-view').style.display='none';};
+  $('#ex-form').addEventListener('input',()=>exUnarm());
   $('#ex-form').addEventListener('submit',async e=>{e.preventDefault();if(EX.busy)return;
     const kind=document.querySelector('input[name=exk]:checked').value;
     const amt=parseFloat(String($('#ex-amt').value).replace(',','.'));if(!(amt>0)){$('#ex-amt').focus();return;}
     const sup=$('#ex-sup').value.trim();if(kind==='pay'&&!sup){$('#ex-msg').textContent=tr('Write the supplier you paid.');$('#ex-sup').focus();return;}
     const pay=document.querySelector('input[name=expay]:checked').value;
     const it={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),kind,date:$('#ex-date').value,amount:r2(amt),supplier:sup,pay,note:$('#ex-note').value.trim(),added:new Date().toISOString()};
+    if(SCAN&&SCAN.p&&SCAN.p.no)it.no=SCAN.p.no;
+    const dup=exDup(it);
+    if(dup&&$('#ex-add').dataset.force!=='1'){$('#ex-add').dataset.force='1';$('#ex-add').textContent=tr('Save anyway');
+      $('#ex-msg').textContent=exDupText(dup)+' · '+tr('This invoice looks already saved. Tap again only if it is a different one.');return;}
+    exUnarm();
     if(kind==='buy'){it.category=$('#ex-cat').value;const ls=exReadLines().filter(l=>l.item);if(ls.length)it.lines=ls.map(l=>({...l,price:r2(l.price)}));if(SCAN){it.ocr=SCAN.text.slice(0,4000);it.scanned=true;}}
     else it.category='Payment';
     let vers=null;if(kind==='buy'&&sup&&$('#ex-vers-cb').checked&&+$('#ex-vers-cb').dataset.v>0)vers={id:it.id+'v',kind:'pay',date:it.date,amount:r2(+$('#ex-vers-cb').dataset.v),supplier:sup,pay:pay==='credit'?'till':pay,category:'Payment',note:tr('versement on the invoice'),added:it.added};
